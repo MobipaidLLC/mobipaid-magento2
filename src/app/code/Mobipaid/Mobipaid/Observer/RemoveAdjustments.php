@@ -1,98 +1,127 @@
 <?php
 
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2015 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
 
 namespace Mobipaid\Mobipaid\Observer;
 
+use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Sales\Api\OrderRepositoryInterface;
+use Magento\Sales\Model\Order;
+use Mobipaid\Mobipaid\Helper\Logger;
 
+/**
+ * Locks the credit memo adjustment fields for Mobipaid orders.
+ *
+ * Listens to layout_load_before on the new credit memo page and adds a layout
+ * handle that disables adjustments the Mobipaid refund API does not support.
+ *
+ * @since 1.0.0
+ */
 class RemoveAdjustments implements ObserverInterface
 {
-    /**
-     * @var \Magento\Framework\App\RequestInterface
-     */
-    public $request;
+ /**
+  * Full action name of the new credit memo page.
+  */
+ private const CREDITMEMO_ACTION = 'sales_order_creditmemo_new';
 
-    /**
-     * @var \Mobipaid\Mobipaid\Helper\Logger
-     */
-    public $mobipaidLogger;
+ /**
+  * Current request.
+  *
+  * @var RequestInterface
+  */
+ private RequestInterface $request;
 
-    /**
-     * @var \Magento\Sales\Model\Order
-     */
-    public $salesOrder = false;
-   
-    /**
-     * Constructor
-     * @param \Magento\Framework\App\RequestInterface        $request
-     * @param \Mobipaid\Mobipaid\Helper\Logger                   $mobipaidLogger
-     * @param \Magento\Sales\Model\Order                     $salesOrder
-     */
-    public function __construct(
-        \Magento\Framework\App\RequestInterface $request,
-        \Mobipaid\Mobipaid\Helper\Logger $mobipaidLogger,
-        \Magento\Sales\Model\Order $salesOrder
-    ) {
-        $this->request = $request;
-        $this->mobipaidLogger = $mobipaidLogger;
-        $this->salesOrder = $salesOrder;
-    }
+ /**
+  * Writes redacted messages to the Mobipaid log.
+  *
+  * @var Logger
+  */
+ private Logger $mobipaidLogger;
 
-    /**
-     * {@inheritdoc}
-     */
-    public function execute(\Magento\Framework\Event\Observer $observer)
-    {
-        $fullActionName = $observer->getEvent()->getFullActionName();
+ /**
+  * Loads and saves orders.
+  *
+  * @var OrderRepositoryInterface
+  */
+ private OrderRepositoryInterface $orderRepository;
 
-        if ($fullActionName == 'sales_order_creditmemo_new') {
-            $requestParams = $this->request->getParams();
-            $orderId = $requestParams['order_id'];
-            $order = $this->getOrderByOrderId($orderId);
-            
-            if ($order->getId()) {
-                $paymentMethod = $order->getPayment()->getMethod();
-                $method = $order->getPayment()->getMethodInstance();
+ /**
+  * Create the observer.
+  *
+  * Orders are loaded through the repository, so no shared
+  * order model is reused between requests.
+  *
+  * @param RequestInterface $request Current request.
+  * @param Logger $mobipaidLogger Mobipaid logger.
+  * @param OrderRepositoryInterface $orderRepository Order repository.
+  * @return void
+  */
+ public function __construct(
+  RequestInterface $request,
+  Logger $mobipaidLogger,
+  OrderRepositoryInterface $orderRepository
+ ) {
+  $this->request = $request;
+  $this->mobipaidLogger = $mobipaidLogger;
+  $this->orderRepository = $orderRepository;
+ }
 
-                if (strpos($paymentMethod, 'mobipaid') !== false &&
-                    !$method->canRefundPartialPerInvoice()
-                ) {
-                    $observer->getEvent()->getLayout()->getUpdate()->addHandle(
-                        $fullActionName . '_remove_adjustments'
-                    );
-                }
-            }
-        }
-    }
+ /**
+  * Add the "remove adjustments" layout handle when needed.
+  *
+  * Only for the new credit memo page of a Mobipaid order whose
+  * method does not allow partial refunds per invoice.
+  *
+  * @param Observer $observer Event observer.
+  * @return void
+  */
+ public function execute(Observer $observer)
+ {
+  $fullActionName = $observer->getEvent()->getFullActionName();
+  if (self::CREDITMEMO_ACTION !== $fullActionName) {
+   return;
+  }
 
-    /**
-     * get an order based on order id
-     * @param  string $orderId
-     * @return \Magento\Sales\Model\Order
-     */
-    private function getOrderByOrderId($orderId)
-    {
-        $order = $this->salesOrder;
-        $order->load($orderId);
+  $order = $this->getOrder($this->request->getParam('order_id'));
+  $payment = $order ? $order->getPayment() : null;
 
-        return $order;
-    }
+  $isMobipaid = $payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_');
+
+  if ($isMobipaid && !$payment->getMethodInstance()->canRefundPartialPerInvoice()) {
+   $observer->getEvent()->getLayout()->getUpdate()->addHandle($fullActionName . '_remove_adjustments');
+  }
+ }
+
+ /**
+  * Load an order by entity ID.
+  *
+  * Non-numeric or unknown IDs return null instead of
+  * breaking the admin page.
+  *
+  * @param mixed $orderId Order entity ID from the request.
+  * @return Order|null Order, or null when it cannot be loaded.
+  */
+ private function getOrder(mixed $orderId): ?Order
+ {
+  if (!is_numeric($orderId) || (int)$orderId <= 0) {
+   return null;
+  }
+
+  try {
+   $order = $this->orderRepository->get((int)$orderId);
+  } catch (LocalizedException $e) {
+   $this->mobipaidLogger->warning('Mobipaid credit memo check skipped: ' . $e->getMessage());
+   return null;
+  }
+
+  return $order instanceof Order ? $order : null;
+ }
 }

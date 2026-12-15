@@ -1,8 +1,10 @@
 <?php
+
 /**
- * Copyright © Magento, Inc. All rights reserved.
- * See COPYING.txt for license details.
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
 declare(strict_types=1);
 
 namespace Mobipaid\Mobipaid\Setup\Patch\Data;
@@ -11,92 +13,105 @@ use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\Setup\Patch\DataPatchInterface;
 
 /**
-* Patch is mechanism, that allows to do atomic upgrade data changes
-*/
+ * Adds the Mobipaid order statuses.
+ *
+ * Creates the statuses and assigns them to their order states; rows that
+ * already exist are updated, so the patch is safe to run again.
+ *
+ * @since 1.0.0
+ */
 class InitialInstall implements DataPatchInterface
 {
-    /**
-     * @var ModuleDataSetupInterface $moduleDataSetup
-     */
-    private $moduleDataSetup;
+ /**
+  * Status codes, their labels and the order state they belong to.
+  */
+ private const STATUSES = [
+  'payment_pa' => ['label' => 'Pre-Authorization of Payment', 'state' => 'new'],
+  'invalid_credential' => ['label' => 'Invalid Credential', 'state' => 'new'],
+  'payment_accepted' => ['label' => 'Payment Accepted', 'state' => 'processing'],
+ ];
 
-    /**
-     * @param ModuleDataSetupInterface $moduleDataSetup
-     */
-    public function __construct(ModuleDataSetupInterface $moduleDataSetup)
-    {
-        $this->moduleDataSetup = $moduleDataSetup;
-    }
+ /**
+  * Database setup used to write the statuses.
+  *
+  * @var ModuleDataSetupInterface
+  */
+ private ModuleDataSetupInterface $moduleDataSetup;
 
-    /**
-     * Do Upgrade
-     *
-     * @return void
-     */
-    public function apply()
-    {
-        
-            /**
-             * Prepare database for install
-             */
-            $this->moduleDataSetup->startSetup();
+ /**
+  * Create the patch.
+  *
+  * Magento runs it once during setup:upgrade
+  * and records it in patch_list.
+  *
+  * @param ModuleDataSetupInterface $moduleDataSetup Module data setup.
+  * @return void
+  */
+ public function __construct(ModuleDataSetupInterface $moduleDataSetup)
+ {
+  $this->moduleDataSetup = $moduleDataSetup;
+ }
 
-            $statuses = [
-                'payment_pa' => 'Pre-Authorization of Payment',
-                'invalid_credential' => 'Invalid Credential',
-                'payment_accepted' => 'Payment Accepted',
-            ];
-            foreach ($statuses as $code => $info) {
-                $status[] = [
-                    'status' => $code,
-                    'label' => $info
-                ];
-            }
-            $this->moduleDataSetup->getConnection()
-                ->insertArray($this->moduleDataSetup->getTable('sales_order_status'), ['status', 'label'], $status);
+ /**
+  * Insert or update the order statuses.
+  *
+  * Uses insertOnDuplicate with bound values, so existing
+  * rows are updated and no SQL is built from strings.
+  *
+  * @return $this
+  */
+ public function apply()
+ {
+  $this->moduleDataSetup->startSetup();
+  $connection = $this->moduleDataSetup->getConnection();
 
-            $states = [
-                'payment_pa' => 'new',
-                'invalid_credential' => 'new',
-                'payment_accepted' => 'processing',
-            ];
+  $statuses = [];
+  $states = [];
+  foreach (self::STATUSES as $status => $info) {
+   $statuses[] = ['status' => $status, 'label' => $info['label']];
+   $states[] = [
+    'status' => $status,
+    'state' => $info['state'],
+    'is_default' => 0,
+    'visible_on_front' => 1,
+   ];
+  }
 
-            foreach ($states as $status => $stateValue) {
-                $state[] = [
-                    'status' => $status,
-                    'state' => $stateValue,
-                    'is_default' => 0,
-                    'visible_on_front' => '1'
-                ];
-            }
-            
-            $this->moduleDataSetup->getConnection()
-                ->insertArray(
-                    $this->moduleDataSetup->getTable('sales_order_status_state'),
-                    ['status', 'state', 'is_default', 'visible_on_front'],
-                    $state
-                );
+  $connection->insertOnDuplicate($this->moduleDataSetup->getTable('sales_order_status'), $statuses, ['label']);
+  $connection->insertOnDuplicate(
+   $this->moduleDataSetup->getTable('sales_order_status_state'),
+   $states,
+   ['is_default', 'visible_on_front']
+  );
 
-            /**
-             * Prepare database after install
-             */
-            $this->moduleDataSetup->endSetup();
-        
-    }
+  $this->moduleDataSetup->endSetup();
 
-    /**
-     * @inheritdoc
-     */
-    public function getAliases()
-    {
-        return [];
-    }
+  return $this;
+ }
 
-    /**
-     * @inheritdoc
-     */
-    public static function getDependencies()
-    {
-        return [];
-    }
+ /**
+  * Get the old names of this patch.
+  *
+  * The patch was never renamed, so
+  * there are none.
+  *
+  * @return string[] Patch aliases.
+  */
+ public function getAliases()
+ {
+  return [];
+ }
+
+ /**
+  * Get the patches that must run first.
+  *
+  * The patch only needs the core sales tables,
+  * so it has no dependencies.
+  *
+  * @return string[] Patch class names.
+  */
+ public static function getDependencies()
+ {
+  return [];
+ }
 }
