@@ -6,8 +6,6 @@
   </p>
 
   <h4>
-    <a href="https://mobipaid.com">View Demo</a>
-    <span> · </span>
     <a href="https://github.com/MobipaidLLC/mobipaid-magento2#readme">Documentation</a>
     <span> · </span>
     <a href="https://github.com/MobipaidLLC/mobipaid-magento2/issues/">Report Bug</a>
@@ -28,12 +26,13 @@ The **Mobipaid for Magento 2** module lets merchants accept card-not-present pay
 
 ### 🌟 Features
 
-- **Hosted Payment Page**: Redirects customers to a Mobipaid payment link created for each order.
-- **Automatic Invoicing**: Paid orders are invoiced and moved to `Payment Accepted`; failed or cancelled payments cancel the order.
-- **Refunds from the Admin**: Full refunds from the credit memo page via the Mobipaid API.
-- **Signed Webhooks**: Per-order HMAC-SHA256 token, amount and currency checks, idempotent processing and rate limiting.
-- **Sandbox & Live Environments**: Driven by the access key (`mp_test_` keys use the sandbox).
-- **Safe Logging**: Optional log in `var/log/mobipaid_log.log` with access keys, tokens and card data redacted.
+- **Hosted Checkout**: Redirects customers to a Mobipaid payment link per order.
+- **Auto Invoicing**: Paid orders are invoiced, failed payments cancel the order.
+- **Refunds**: Full refunds right from the Magento credit memo page via the API.
+- **Signed Webhooks**: HMAC-SHA256 tokens, amount checks and idempotent updates.
+- **Translations**: Ready out of the box with translations for over 40 languages.
+- **Sandbox & Live**: Test and live modes driven by your Mobipaid API access key.
+- **Safe Logging**: Optional debug log with keys, tokens and card data redacted.
 
 <!-- Getting Started -->
 
@@ -69,13 +68,13 @@ The **Mobipaid for Magento 2** module lets merchants accept card-not-present pay
 
 ### 📜 Available Settings
 
-| Setting          | Description                                                                 |
-| ---------------- | --------------------------------------------------------------------------- |
-| `Title`          | Payment method title presented to customers during checkout.                |
-| `Description`    | Payment method description displayed to customers during checkout.         |
-| `Access Key`     | API access key issued by the Mobipaid Merchant Portal (stored encrypted).   |
-| `Enable Logging` | Write payment and API details to `var/log/mobipaid_log.log`.                |
-| `Active`         | Enable or disable Mobipaid on the checkout page (under Payment Methods).    |
+| Setting          | Description                                                               |
+| ---------------- | ------------------------------------------------------------------------- |
+| `Title`          | Payment method title presented to customers during checkout.              |
+| `Description`    | Payment method description displayed to customers during checkout.        |
+| `Access Key`     | API access key issued by the Mobipaid Merchant Portal (stored encrypted). |
+| `Enable Logging` | Write payment and API details to `var/log/mobipaid_log.log`.              |
+| `Active`         | Enable or disable Mobipaid on the checkout page (under Payment Methods).  |
 
 <!-- Development -->
 
@@ -95,7 +94,7 @@ See [tests/README.md](tests/README.md) for details.
 
 ## 👋 Contributing
 
-Contributions are welcome! Open an issue or a pull request on [GitHub](https://github.com/MobipaidLLC/mobipaid-magento2).
+Contributions are welcome! Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) for details on our code of conduct, the Git branching and release workflow (`develop-<version>` ➔ `v<version>` ➔ `master`), and how to submit pull requests.
 
 <!-- License -->
 
