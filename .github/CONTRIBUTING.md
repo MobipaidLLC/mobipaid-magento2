@@ -21,14 +21,19 @@ git checkout -b develop-1.0.0
 ### 2. Make Changes & Validate
 
 - Implement features, bug fixes, or documentation updates.
-- Update plugin version numbers across:
-  - `mobipaid/mobipaid.php` (Header `Version:` and constant `MOBIPAID_PLUGIN_VERSION`)
-  - `mobipaid/readme.txt` (`Stable tag:`)
-  - `mobipaid/changelog.txt`
-- Ensure all PHP files pass syntax validation without errors:
+- Update the module version numbers across:
+  - `src/app/code/Mobipaid/Mobipaid/etc/module.xml` (`setup_version`)
+  - `src/app/code/Mobipaid/Mobipaid/composer.json` (`version`)
+  - `src/app/code/Mobipaid/Mobipaid/etc/config.xml` (`<version>`)
+  - `src/app/code/Mobipaid/Mobipaid/etc/adminhtml/system.xml` (version `<label>`)
+  - `changelog.md`
+- Ensure the tests and coding standard checks pass:
   ```bash
-  php -l mobipaid/includes/class-mobipaid.php
-  php -l mobipaid/includes/class-mobipaid-api.php
+  composer test
+  composer test:coverage
+  composer lint
+  composer lint:compat
+  npm run test:js
   ```
 
 ### 3. Commit Changes
@@ -92,7 +97,7 @@ git push origin v1.0.0
 ```
 
 Draft and publish the formal release notes at:
-👉 **[Mobipaid for WooCommerce Releases](https://github.com/MobipaidLLC/mobipaid-woocommerce/releases)**
+👉 **[Mobipaid for Magento 2 Releases](https://github.com/MobipaidLLC/mobipaid-magento2/releases)**
 
 You can automatically generate release notes using:
 
@@ -102,43 +107,12 @@ node .github/scripts/generate-release-notes.mjs
 
 ---
 
-## WordPress.org SVN Deployment
+## Magento Package
 
-In addition to GitHub releases, new plugin versions must be synchronized with the official WordPress.org plugin directory at [https://wordpress.org/plugins/mobipaid/](https://wordpress.org/plugins/mobipaid/).
-
-### 1. Checkout or Update WordPress.org SVN Repository
+Build the installable archive from the module folder, so its root holds `registration.php`, `composer.json` and `etc/`, as Composer and the Adobe Commerce Marketplace expect:
 
 ```bash
-svn co https://plugins.svn.wordpress.org/mobipaid/ mobipaid-svn
-cd mobipaid-svn
+(cd src/app/code/Mobipaid/Mobipaid && zip -r ../../../../../mobipaid-magento2-1.0.0.zip .)
 ```
 
-### 2. Synchronize Plugin Files to `trunk/`
-
-Copy the plugin code from `mobipaid/` into the SVN `trunk/` directory:
-
-```bash
-cp -r /path/to/mobipaid-woocommerce/mobipaid/* trunk/
-```
-
-### 3. Create Release Tag
-
-Tag the new version (e.g., `1.1.4`) from `trunk/`:
-
-```bash
-cp -r trunk/ tags/1.0.0/
-```
-
-### 4. Stage & Commit to SVN
-
-Check file status, add untracked files, and commit:
-
-```bash
-svn status
-svn add --force trunk/* tags/1.0.0/*
-svn commit -m "Tagging version 1.0.0 and updating trunk" --username <your-wordpress-username>
-```
-
-### 5. Verify WordPress Plugin Directory
-
-After committing, verify that the new version and changelog are live on [https://wordpress.org/plugins/mobipaid/](https://wordpress.org/plugins/mobipaid/).
+Attach the `.zip` to the GitHub release and, when listed, submit it through the [Adobe Commerce Marketplace](https://commercemarketplace.adobe.com/).

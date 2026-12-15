@@ -175,7 +175,7 @@ export function generateReleaseNotes() {
  }
 
  const repoSlug =
-  process.env.GITHUB_REPOSITORY || "MobipaidLLC/mobipaid-woocommerce";
+  process.env.GITHUB_REPOSITORY || "MobipaidLLC/mobipaid-magento2";
  const changelogUrl = previousTag
   ? `https://github.com/${repoSlug}/compare/${previousTag}...${rawVersion}`
   : `https://github.com/${repoSlug}/commits/${rawVersion}`;

@@ -34,4 +34,4 @@
 
 - None in this release.
 
-**Full Changelog**: https://github.com/MobipaidLLC/mobipaid-woocommerce/compare/<vPrevious>...<vX.X.X>
+**Full Changelog**: https://github.com/MobipaidLLC/mobipaid-magento2/compare/<vPrevious>...<vX.X.X>
