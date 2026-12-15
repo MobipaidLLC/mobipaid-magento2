@@ -1,94 +1,122 @@
-﻿=== Mobipaid ===
+﻿<div align="center">
 
-Contributors: mobipaid
-Tags: credit card, mobipaid, google pay, apple pay, nedbank, payment method, payment gateway
-Requires at least: 2.3.0
-Tested up to: 2.4.6
-Requires PHP: 7.2
-Stable tag: 1.0.8
-License: GPLv3
-License URI: https://www.gnu.org/licenses/gpl-3.0.html
+  <h1>Mobipaid for Magento 2</h1>
+  <p>
+    Official Magento 2 payment module for Mobipaid!
+  </p>
 
-Payments over multiple channels
+  <h4>
+    <a href="https://mobipaid.com">View Demo</a>
+    <span> · </span>
+    <a href="https://github.com/MobipaidLLC/mobipaid-magento2#readme">Documentation</a>
+    <span> · </span>
+    <a href="https://github.com/MobipaidLLC/mobipaid-magento2/issues/">Report Bug</a>
+    <span> · </span>
+    <a href="https://github.com/MobipaidLLC/mobipaid-magento2/issues/">Request Feature</a>
+  </h4>
+</div>
 
-== Description ==
+<br />
 
-= Because you want more than just a shopping cart experience =
+<!-- About the Project -->
 
-* Take payments online and offline
-* Use your preferred merchant service provider
-* Promote directly on Facebook, LinkedIn and Twitter
+## 📝 About the Project
 
-= Changing the way you take card-not-present payments. =
+The **Mobipaid for Magento 2** module lets merchants accept card-not-present payments in their Magento store. Customers pay on Mobipaid's hosted payment page with credit/debit cards, Apple Pay, Google Pay, SEPA, Nedbank EFT and more, and the order is updated by a signed webhook.
 
-Mobipaid is a single card-not-present payment platform that allows you to accept payments in a variety of ways: SEPA, Paypal, Credit/Debit Card, Nedbank EFT, google pay, apple pay and more. Add Mobipaid to your shopping cart for easy and secure payments during checkout, or use your Mobipaid portal to deliver payment requests to your customers using text messaging (SMS), email, social media, and QR codes.
+<!-- Features -->
 
-Mobipaid is the best payment solution available for merchants who need payment flexibility, or if your business has grown beyond just eCommerce and the service you offer requires you to take payments anywhere, anytime.
- 
-== Features ==
+### 🌟 Features
 
-* Accept payments via Mobipaid.
-* Partial / Full refund.
- 
-== Localization ==
+- **Hosted Payment Page**: Redirects customers to a Mobipaid payment link created for each order.
+- **Automatic Invoicing**: Paid orders are invoiced and moved to `Payment Accepted`; failed or cancelled payments cancel the order.
+- **Refunds from the Admin**: Full refunds from the credit memo page via the Mobipaid API.
+- **Signed Webhooks**: Per-order HMAC-SHA256 token, amount and currency checks, idempotent processing and rate limiting.
+- **Sandbox & Live Environments**: Driven by the access key (`mp_test_` keys use the sandbox).
+- **Safe Logging**: Optional log in `var/log/mobipaid_log.log` with access keys, tokens and card data redacted.
 
-* English (default) - always included.
-* Arabic (ar)
-* Danish (da_DK)
-* German (de_DE)
-* English(US) (en_US)
-* Spanish(Spain) (es_ES)
-* Finnish (fi)
-* French (fr_FR)
-* Indonesian (id_ID)
-* Italian (it_IT)
-* Japanese (ja)
-* Korean (ko_KR)
-* Dutch (nl_NL)
-* Polish (pl_PL)
-* Portuguese(Portugal) (pt_PT)
-* Russian (ru_RU)
-* Swedish (sv_SE)
-* Turkish (tr_TR)
-* Chinese(China) (zh_CN)
+<!-- Getting Started -->
 
+## 🚀 Getting Started
 
+<!-- Prerequisites -->
 
+### 🔧 Prerequisites
 
-== Installation ==
+- **Magento Open Source / Adobe Commerce** (v2.4.6 – v2.4.9)
+- **PHP** (v8.1+ required, as supported by your Magento version)
+- **SSL Certificate** (HTTPS required for production mode)
+- An active **Mobipaid Merchant Account** and **API Access Key** from the [Mobipaid Portal](https://merchant.mobipaid.com)
 
-Note: Magento 2.3.0 - 2.4.6 must be installed for this plugin to work.
+<!-- Installation -->
 
-== Install the module using a file upload and SSH commands ==
+### 🏃 Installation
 
-1. Download the plugin zip file from Magento Market place.
-2. Unzip the plugin file  and then copy all files inside uunzip folder into this folder: your_magento_2_root/app/code/Mobipaid/Mobipaid
-3. To check the plugin status, run the command:
-php bin/magento module:status
-4. To enable the plugin, run the command:
-php bin/magento module:upgrade
-5. Optionally, check the plugin status as in step 3.
+1. Copy `src/app/code/Mobipaid/Mobipaid` to `app/code/Mobipaid/Mobipaid` in your Magento root.
+2. Run:
 
-If you are running Magento 2 in production mode, also run the following commands in this order:
-php bin/magento cache:clean
-php bin/magento cache:flush
-php bin/magento setup:static-content:deploy
-php bin/magento indexer:reindex
+```bash
+  bin/magento module:enable Mobipaid_Mobipaid
+  bin/magento setup:upgrade
+  bin/magento setup:di:compile
+  bin/magento setup:static-content:deploy
+  bin/magento cache:flush
+```
 
+3. Go to **Stores > Configuration > Sales > Mobipaid** and enter your access key.
 
+<!-- Available Settings -->
 
+### 📜 Available Settings
 
-== Frequently Asked Questions ==
+| Setting          | Description                                                                 |
+| ---------------- | --------------------------------------------------------------------------- |
+| `Title`          | Payment method title presented to customers during checkout.                |
+| `Description`    | Payment method description displayed to customers during checkout.         |
+| `Access Key`     | API access key issued by the Mobipaid Merchant Portal (stored encrypted).   |
+| `Enable Logging` | Write payment and API details to `var/log/mobipaid_log.log`.                |
+| `Active`         | Enable or disable Mobipaid on the checkout page (under Payment Methods).    |
 
-= Does this require an SSL certificate? =
+<!-- Development -->
 
-Yes! In Live Mode, an SSL certificate must be installed on your site to use Mobipaid.
+### 🧪 Development
 
-= Does this support both production mode and sandbox mode for testing? =
+```bash
+  composer install
+  composer test            # PHP unit tests
+  composer test:coverage   # fails below 100%
+  composer lint            # Magento coding standard
+  npm run test:js          # JS tests (Node 22.8+)
+```
 
-Yes, it does - production and sandbox mode is driven by the API Access keys you use.
+See [tests/README.md](tests/README.md) for details.
 
-= Where can I can get support? =
+<!-- Contributing -->
 
-You can contact developer with this [link](https://mobipaid.com/contact/).
+## 👋 Contributing
 
+Contributions are welcome! Open an issue or a pull request on [GitHub](https://github.com/MobipaidLLC/mobipaid-magento2).
+
+<!-- License -->
+
+## ⚠️ License
+
+This module is licensed under the [GNU General Public License v3.0](./LICENSE).
+
+<!-- Contact -->
+
+## 🤝 Contact
+
+Mobipaid Team - [info@mobipaid.com](mailto:info@mobipaid.com)
+
+Project Link: [https://github.com/MobipaidLLC/mobipaid-magento2](https://github.com/MobipaidLLC/mobipaid-magento2)
+
+<!-- Acknowledgements -->
+
+## 🎓 Acknowledgements
+
+We extend our gratitude to the creators and maintainers of the outstanding tools and libraries that power this project:
+
+- [Magento Open Source](https://business.adobe.com/products/magento/open-source.html) - For the eCommerce platform and module architecture.
+- [Mage-OS](https://mage-os.org/) - For the community distribution and package mirror.
+- [Mobipaid Engineering](https://mobipaid.com) - For payment infrastructure and API v2 services.
