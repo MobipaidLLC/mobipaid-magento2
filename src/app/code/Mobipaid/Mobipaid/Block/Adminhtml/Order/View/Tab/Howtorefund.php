@@ -1,63 +1,90 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Block\Adminhtml\Order\View\Tab;
 
-class Howtorefund extends \Magento\Backend\Block\Template implements
-    \Magento\Backend\Block\Widget\Tab\TabInterface
+use Magento\Backend\Block\Widget\Tab\TabInterface;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Sales\Block\Adminhtml\Order\AbstractOrder;
+
+/**
+ * "How to execute a Refund?" tab on the admin order page.
+ *
+ * Shown only for orders paid with Mobipaid; renders the static
+ * steps in order/view/tab/howtorefund.phtml.
+ *
+ * @since 1.0.0
+ */
+class Howtorefund extends AbstractOrder implements TabInterface
 {
-    /**
-     * Template
-     *
-     * @var string
-     */
-    public $_template = 'order/view/tab/howtorefund.phtml';
+ /**
+  * Template rendered by this tab.
+  *
+  * @var string
+  */
+ protected $_template = 'Mobipaid_Mobipaid::order/view/tab/howtorefund.phtml';
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getTabLabel()
-    {
-        return __('How to execute a Refund?');
-    }
+ /**
+  * Get the tab label.
+  *
+  * Shown in the order page tab list;
+  * translated.
+  *
+  * @return \Magento\Framework\Phrase Tab label.
+  */
+ public function getTabLabel()
+ {
+  return __('How to execute a Refund?');
+ }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getTabTitle()
-    {
-        return __('How to execute a Refund?');
-    }
+ /**
+  * Get the tab title.
+  *
+  * Shown as the tooltip of the tab;
+  * translated.
+  *
+  * @return \Magento\Framework\Phrase Tab title.
+  */
+ public function getTabTitle()
+ {
+  return __('How to execute a Refund?');
+ }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function canShowTab()
-    {
-        return true;
-    }
+ /**
+  * Tell whether the tab is shown.
+  *
+  * Only orders paid with a Mobipaid method get the tab;
+  * pages without a current order never show it.
+  *
+  * @return bool True for a Mobipaid order.
+  */
+ public function canShowTab()
+ {
+  try {
+   $payment = $this->getOrder()->getPayment();
+  } catch (LocalizedException $e) {
+   return false;
+  }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function isHidden()
-    {
-        return false;
-    }
+  return $payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_');
+ }
+
+ /**
+  * Tell whether the tab is hidden.
+  *
+  * The tab is never hidden once
+  * canShowTab() allows it.
+  *
+  * @return bool Always false.
+  */
+ public function isHidden()
+ {
+  return false;
+ }
 }

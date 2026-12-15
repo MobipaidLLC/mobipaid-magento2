@@ -1,63 +1,77 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Block\Adminhtml\System\Config;
 
-class Config extends \Magento\Config\Block\System\Config\Form\Field
+use Magento\Config\Block\System\Config\Form\Field;
+use Magento\Framework\Data\Form\Element\AbstractElement;
+
+/**
+ * Adds the Mobipaid logos to the payment method headings in the admin config.
+ *
+ * Renders system/config/config.phtml in place of a form field;
+ * the template only prepends an image to each method heading.
+ *
+ * @since 1.0.0
+ */
+class Config extends Field
 {
-    const JS_TEMPLATE = 'system/config/config.phtml';
+ /**
+  * Template rendered by this block.
+  */
+ public const JS_TEMPLATE = 'Mobipaid_Mobipaid::system/config/config.phtml';
 
-     /**
-      * Set template to itself
-      *
-      * @return $this
-      */
-    public function _prepareLayout()
-    {
-        parent::_prepareLayout();
-        if (!$this->getTemplate()) {
-            $this->setTemplate(static::JS_TEMPLATE);
-        }
-        return $this;
-    }
+ /**
+  * Use the logo template when no other template is set.
+  *
+  * Called by Magento when the block is added
+  * to the layout.
+  *
+  * @return $this
+  */
+ protected function _prepareLayout()
+ {
+  parent::_prepareLayout();
+  if (!$this->getTemplate()) {
+   $this->setTemplate(static::JS_TEMPLATE);
+  }
 
-    /**
-     * Render element
-     *
-     * @param  \Magento\Framework\Data\Form\Element\AbstractElement $element
-     * @return void
-     */
-    public function render(\Magento\Framework\Data\Form\Element\AbstractElement $element)
-    {
-        // Remove scope label
-        $element->unsScope()->unsCanUseWebsiteValue()->unsCanUseDefaultValue();
-        return parent::render($element);
-    }
+  return $this;
+ }
 
-    /**
-     * Get element html
-     *
-     * @param \Magento\Framework\Data\Form\Element\AbstractElement $element
-     * @return string
-     */
-    public function _getElementHtml(\Magento\Framework\Data\Form\Element\AbstractElement $element)
-    {
-        return $this->_toHtml();
-    }
+ /**
+  * Render the block without the scope labels.
+  *
+  * The logos are not a setting, so the "use default"
+  * and scope controls are removed.
+  *
+  * @param AbstractElement $element Config element.
+  * @return string HTML.
+  */
+ public function render(AbstractElement $element)
+ {
+  $element->unsScope()->unsCanUseWebsiteValue()->unsCanUseDefaultValue();
+
+  return parent::render($element);
+ }
+
+ /**
+  * Render the template in place of a form field.
+  *
+  * The element itself has no input,
+  * only the logo script.
+  *
+  * @param AbstractElement $element Config element.
+  * @return string HTML.
+  */
+ protected function _getElementHtml(AbstractElement $element)
+ {
+  return $this->_toHtml();
+ }
 }

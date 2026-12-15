@@ -1,190 +1,222 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Helper;
 
-class Curl extends \Magento\Framework\App\Helper\AbstractHelper
+use Magento\Framework\App\Helper\AbstractHelper;
+use Magento\Framework\App\Helper\Context;
+use Magento\Framework\HTTP\Client\CurlFactory;
+
+/**
+ * HTTP client for the Mobipaid API.
+ *
+ * Only https requests to live.mobipaid.io and test.mobipaid.io are sent, over TLS 1.2+,
+ * without redirects and with a 30 second timeout; only GET requests are retried.
+ *
+ * @since 1.0.0
+ */
+class Curl extends AbstractHelper
 {
-    /**
-     * class of http
-     *
-     * @var string
-     */
-    private $http;
+ /**
+  * Hosts the client may call.
+  */
+ public const ALLOWED_HOSTS = ['live.mobipaid.io', 'test.mobipaid.io'];
 
-    /**
-     * class of logger
-     *
-     * @var string
-     */
-    private $logger;
+ /**
+  * Total request timeout in seconds.
+  */
+ public const TIMEOUT = 30;
 
-    /**
-     * class of curlFactory
-     *
-     * @var string
-     */
-    private $curlFactory;
+ /**
+  * Connection timeout in seconds.
+  */
+ public const CONNECT_TIMEOUT = 10;
 
-    /**
-     * [__construct description]
-     *
-     * @param object $context
-     * @param object $curlFactory
-     * @param object $logger
-     */
-    public function __construct(
-        \Magento\Framework\App\Helper\Context $context,
-        \Magento\Framework\HTTP\Adapter\CurlFactory $curlFactory,
-        \Mobipaid\Mobipaid\Helper\Logger $logger,
-        \Magento\Framework\App\ProductMetadataInterface $productMetadata
-    ) {
-        parent::__construct($context);
-        $this->curlFactory = $curlFactory;
-        $this->logger = $logger;
-        $this->productMetadata = $productMetadata;
-    }
+ /**
+  * Attempts for a GET request; POST is never retried.
+  */
+ public const MAX_GET_ATTEMPTS = 3;
 
-    /**
-     * Get the current Magento version
-     *
-     * @return string
-     */
-    private function getMagentoVersion()
-    {
-        return $this->productMetadata->getVersion();
-    }
+ /**
+  * HTTP status codes whose JSON body is returned to the caller.
+  */
+ private const READABLE_STATUSES = [200, 201, 202, 400, 401, 403, 404, 422];
 
-    /**
-     * Get a response from the gateway
-     *
-     * @param  boolean $isJsonDecoded
-     * @return string | boolean
-     */
-    public function getResponse($isJsonDecoded = false)
-    {
-        $magentoVersion = $this->getMagentoVersion();
+ /**
+  * Factory for Magento's cURL client.
+  *
+  * @var CurlFactory
+  */
+ private CurlFactory $curlFactory;
 
-        if (version_compare($magentoVersion, '2.4.6', '<')) {
-            $response = $this->http->read();
-            $responseCode = \Zend_Http_Response::extractCode($response);
-            $responseBody = \Zend_Http_Response::extractBody($response);
-            $this->http->close();
+ /**
+  * Writes redacted messages to the Mobipaid log.
+  *
+  * @var Logger
+  */
+ private Logger $logger;
 
-            if ($responseCode == 200 || $responseCode == 202 || $responseCode == 400) {
-                $this->logger->info(
-                    'response from gateway : '.
-                    json_encode($responseBody)
-                );
-                if ($isJsonDecoded) {
-                    return json_decode($responseBody, true);
-                }
-                return $responseBody;
+ /**
+  * Create the client.
+  *
+  * A new cURL client is created for every request, so headers
+  * and options never leak from one request to the next.
+  *
+  * @param Context $context Helper context.
+  * @param CurlFactory $curlFactory Factory for Magento's cURL client.
+  * @param Logger $logger Mobipaid logger.
+  * @return void
+  */
+ public function __construct(Context $context, CurlFactory $curlFactory, Logger $logger)
+ {
+  parent::__construct($context);
+  $this->curlFactory = $curlFactory;
+  $this->logger = $logger;
+ }
 
-            } elseif ($responseCode == 422) {
-                return json_decode($responseBody, true);
-            }
+ /**
+  * Send a request to the Mobipaid API.
+  *
+  * The URL, method and access key are validated first; GET is retried on
+  * network errors and 5xx responses, POST is sent once.
+  *
+  * @param string $url Absolute API URL.
+  * @param array $request Request body, sent as JSON for POST.
+  * @param string $accessKey Mobipaid access key.
+  * @param string $method GET or POST.
+  * @param bool $isJsonDecoded Return the decoded array instead of the raw body.
+  * @return array|string|false Response body, or false when the request failed.
+  */
+ public function sendRequest(
+  string $url,
+  array $request,
+  string $accessKey,
+  string $method = 'GET',
+  bool $isJsonDecoded = true
+ ): array|string|false {
+  $method = strtoupper($method);
 
-            return false;
-        } else {
-            $response = $this->http->send();
-            $responseCode = $response->getStatusCode();
-            $responseBody = $response->getBody();
+  if (!$this->isAllowedUrl($url) || !in_array($method, ['GET', 'POST'], true)) {
+   $this->logger->error('Mobipaid API request blocked: URL or method not allowed', ['url' => $url]);
+   return false;
+  }
 
-            if ($responseCode == 200 || $responseCode == 202 || $responseCode == 400) {
-                $this->logger->info(
-                    'response from gateway : ' .
-                    json_encode($responseBody)
-                );
-                if ($isJsonDecoded) {
-                    return json_decode($responseBody, true);
-                }
-                return $responseBody;
+  if (!Security::isValidAccessKey($accessKey)) {
+   $this->logger->error('Mobipaid API request blocked: access key is missing or malformed');
+   return false;
+  }
 
-            } elseif ($responseCode == 422) {
-                return json_decode($responseBody, true);
-            }
+  $attempts = 'GET' === $method ? self::MAX_GET_ATTEMPTS : 1;
+  $body = (string)json_encode($request, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-            return false;
-        }
+  for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+   $response = $this->send($url, $method, $body, $accessKey);
 
-    }
+   if (null !== $response && $response['status'] < 500) {
+    return $this->readResponse($response['status'], $response['body'], $isJsonDecoded);
+   }
+  }
 
-    /**
-     * Send request to the gateway
-     *
-     * @param string $url
-     * @param string $request
-     * @param string $accessKey
-     * @param string $method
-     * @param boolean $isJsonDecoded
-     * @return string | boolean
-     */
-    public function sendRequest($url, $request, $accessKey, $method = 'GET', $isJsonDecoded = true)
-    {
-        $magentoVersion = $this->getMagentoVersion();
-        $request["cart_items"] = array_values(array_filter($request["cart_items"], function ($item) {
-                return $item["unit_price"] != 0.0;
-            }));
+  return false;
+ }
 
-        if(version_compare($magentoVersion, '2.4.6', '<')){
-            $headers = [
-                    "Authorization:Bearer ".$accessKey
-                ];
+ /**
+  * Tell whether a URL may be called.
+  *
+  * The URL must be https, on an allowed host, on the default
+  * port and without credentials.
+  *
+  * @param string $url URL to check.
+  * @return bool True when the URL may be called.
+  */
+ public function isAllowedUrl(string $url): bool
+ {
+  $parts = parse_url($url); // phpcs:ignore Magento2.Functions.DiscouragedFunction -- read-only URL validation.
 
-            $this->http = $this->curlFactory->create();
-            $this->http->setConfig(['verifypeer' => false]);
+  return is_array($parts)
+   && 'https' === strtolower($parts['scheme'] ?? '')
+   && in_array(strtolower($parts['host'] ?? ''), self::ALLOWED_HOSTS, true)
+   && !isset($parts['port'])
+   && !isset($parts['user']);
+ }
 
-            if ($method == 'POST') {
-                array_push($headers, "content-type: application/json");
-                $this->http->write(\Zend_Http_Client::POST, $url, $http_ver = '1.1', $headers, json_encode($request));
-            } elseif ($method == 'PUT') {
-                array_push($headers, "content-type: application/json");
-                $this->http->write(\Zend_Http_Client::PUT, $url, $http_ver = '1.1', $headers, json_encode($request));
-            } else {
-                $this->http->write(\Zend_Http_Client::GET, $url, $http_ver = '1.1', $headers, json_encode($request));
-            }
-            return $this->getResponse($isJsonDecoded);
-        }else{
-            $headers = [
-                "Authorization: Bearer " . $accessKey
-            ];
+ /**
+  * Send one HTTP request.
+  *
+  * Network errors are logged and turned into null, so the caller
+  * can decide whether to retry.
+  *
+  * @param string $url Absolute API URL.
+  * @param string $method GET or POST.
+  * @param string $body JSON body.
+  * @param string $accessKey Mobipaid access key.
+  * @return array{status: int, body: string}|null Response, or null on a network error.
+  */
+ private function send(string $url, string $method, string $body, string $accessKey): ?array
+ {
+  $client = $this->curlFactory->create();
+  $client->setTimeout(self::TIMEOUT);
+  $client->setOptions([
+   CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
+   CURLOPT_FOLLOWLOCATION => false,
+   CURLOPT_MAXREDIRS => 0,
+   CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+   CURLOPT_SSL_VERIFYPEER => true,
+   CURLOPT_SSL_VERIFYHOST => 2,
+   CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
+  ]);
+  $client->setHeaders([
+   'Authorization' => 'Bearer ' . $accessKey,
+   'Accept' => 'application/json',
+   'Content-Type' => 'application/json',
+  ]);
 
-            $this->http = new \Laminas\Http\Client();
+  try {
+   if ('POST' === $method) {
+    $client->post($url, $body);
+   } else {
+    $client->get($url);
+   }
+  } catch (\Exception $e) {
+   $this->logger->error('Mobipaid API request failed: ' . $e->getMessage(), ['url' => $url]);
+   return null;
+  }
 
-            if ($method == \Laminas\Http\Request::METHOD_POST || $method == \Laminas\Http\Request::METHOD_PUT) {
-                array_push($headers, "content-type: application/json");
-                $httpMethod = $method == \Laminas\Http\Request::METHOD_POST ? \Laminas\Http\Request::METHOD_POST : \Laminas\Http\Request::METHOD_PUT;
+  return ['status' => (int)$client->getStatus(), 'body' => (string)$client->getBody()];
+ }
 
-                $this->http->setUri($url);
-                $this->http->setHeaders($headers);
-                $this->http->setMethod($httpMethod);
-                $this->http->setRawBody(json_encode($request, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+ /**
+  * Turn an HTTP response into the value returned to the caller.
+  *
+  * Bodies of success and known client error statuses are returned,
+  * so the caller can read the Mobipaid error message.
+  *
+  * @param int $status HTTP status code.
+  * @param string $body Response body.
+  * @param bool $isJsonDecoded Return the decoded array instead of the raw body.
+  * @return array|string|false Response body, or false when it is unusable.
+  */
+ private function readResponse(int $status, string $body, bool $isJsonDecoded): array|string|false
+ {
+  $this->logger->info('Mobipaid API response', ['status' => $status, 'body' => $body]);
 
-            } else {
-                $this->http->setMethod(\Laminas\Http\Request::METHOD_GET);
-                $this->http->setHeaders($headers);
-                $this->http->setUri($url);
-            }
+  if (!in_array($status, self::READABLE_STATUSES, true)) {
+   $this->logger->error('Mobipaid API returned HTTP ' . $status);
+   return false;
+  }
 
+  if (!$isJsonDecoded) {
+   return $body;
+  }
 
-            return $this->getResponse($isJsonDecoded);
-        }
-    }
+  $decoded = json_decode($body, true, 32);
+
+  return is_array($decoded) ? $decoded : false;
+ }
 }

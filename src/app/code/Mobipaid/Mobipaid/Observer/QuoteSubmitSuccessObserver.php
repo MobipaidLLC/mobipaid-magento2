@@ -1,55 +1,70 @@
 <?php
 
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2015 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
 
 namespace Mobipaid\Mobipaid\Observer;
 
+use Magento\Backend\Model\Auth;
+use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 
+/**
+ * Keeps the customer's cart while they pay on the Mobipaid page.
+ *
+ * Listens to sales_model_service_quote_submit_success and reactivates the quote
+ * of a storefront Mobipaid order, so a cancelled payment does not empty the cart.
+ *
+ * @since 1.0.0
+ */
 class QuoteSubmitSuccessObserver implements ObserverInterface
 {
+ /**
+  * Admin authentication.
+  *
+  * @var Auth
+  */
+ private Auth $auth;
 
-    /**
-     * @var \Magento\Backend\Model\Auth
-     */
-    private $auth;
-    
-    public function __construct(\Magento\Backend\Model\Auth $auth)
-    {
-        $this->auth = $auth;
-    }
+ /**
+  * Create the observer.
+  *
+  * The admin session tells storefront orders apart
+  * from orders created in the admin.
+  *
+  * @param Auth $auth Admin authentication.
+  * @return void
+  */
+ public function __construct(Auth $auth)
+ {
+  $this->auth = $auth;
+ }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function execute(\Magento\Framework\Event\Observer $observer)
-    {
-    
-        $isAdminLoggedIn = $this->auth->getUser();
-        if (!$isAdminLoggedIn) {
-            $quote = $observer->getEvent()->getQuote();
-            $paymentMethod = $quote->getPayment()->getMethod();
-            if (strpos($paymentMethod, 'mobipaid') !== false) {
-                $quote->setIsActive(true);
-                $quote->setReservedOrderId(null);
-            }
-        }
-    }
+ /**
+  * Reactivate the quote of a storefront Mobipaid order.
+  *
+  * Orders created by an admin user and orders paid with
+  * other methods are not touched.
+  *
+  * @param Observer $observer Event observer.
+  * @return void
+  */
+ public function execute(Observer $observer)
+ {
+  if ($this->auth->getUser()) {
+   return;
+  }
+
+  $quote = $observer->getEvent()->getQuote();
+  $payment = $quote ? $quote->getPayment() : null;
+
+  if ($payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
+   $quote->setIsActive(true);
+   $quote->setReservedOrderId(null);
+  }
+ }
 }

@@ -1,508 +1,411 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Controller\Payment;
 
-class Index extends \Magento\Framework\App\Action\Action
+use Magento\Checkout\Model\Session as CheckoutSession;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
+use Magento\Framework\App\Action\HttpGetActionInterface;
+use Magento\Framework\Controller\Result\Redirect;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
+use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Sales\Api\OrderRepositoryInterface;
+use Magento\Sales\Model\Order;
+use Magento\Sales\Model\OrderFactory;
+use Mobipaid\Mobipaid\Helper\Core;
+use Mobipaid\Mobipaid\Helper\Logger;
+use Mobipaid\Mobipaid\Helper\Security;
+use Mobipaid\Mobipaid\Model\PaymentProcessor;
+use Mobipaid\Mobipaid\Model\RateLimiter;
+use Mobipaid\Mobipaid\Model\WebhookToken;
+
+/**
+ * Sends the customer to the Mobipaid payment page.
+ *
+ * Also the base class of the other payment controllers: it holds the shared
+ * dependencies and the checks that tie a request to the customer's own order.
+ *
+ * @since 1.0.0
+ */
+class Index extends Action implements HttpGetActionInterface
 {
-    public $modelQuote = false;
-    public $salesOrder = false;
-    public $checkoutHelper;
-    public $localeResolver;
-    public $resultPageFactory;
-    public $logger;
-    public $helperCore;
-    public $method;
-    public $invoiceService;
-    public $dbTransaction;
-    public $salesEmailInvoice;
-    public $salesEmailOrder;
-    public $catalogSession;
-    public $paymentType   = 'DB';
+ /**
+  * Prefix of every Mobipaid payment method code.
+  */
+ public const METHOD_PREFIX = 'mobipaid_';
 
-    /**
-     * @var CheckoutSession
-     */
-    private $checkoutSession;
+ /**
+  * Checkout session key that holds the payment page URL.
+  */
+ public const SESSION_PAYMENT_URL = 'mobipaid_payment_url';
 
-    /**
-     * @param \Magento\Framework\App\Action\Context $context
-     * @param \Magento\Checkout\Helper\Data $checkoutHelper
-     * @param \Magento\Framework\Locale\ResolverInterface $localeResolver
-     * @param \Magento\Framework\View\Result\PageFactory $resultPageFactory
-     * @param \Mobipaid\Mobipaid\Helper\Logger $logger
-     * @param \Mobipaid\Mobipaid\Helper\Core $helperCore
-     * @param \Magento\Sales\Model\Order $salesOrder
-     * @param \Magento\Quote\Model\Quote $modelQuote
-     * @param \Magento\Sales\Model\Service\InvoiceService $invoiceService
-     * @param \Magento\Framework\DB\Transaction $dbTransaction
-     * @param \Magento\Sales\Model\Order\Email\Sender\InvoiceSender $salesEmailInvoice
-     * @param \Magento\Sales\Model\Order\Email\Sender\OrderSender $salesEmailOrder
-     * @param \Magento\Catalog\Model\Session $catalogSession
-     */
-    public function __construct(
-        \Magento\Framework\App\Action\Context $context,
-        \Magento\Checkout\Helper\Data $checkoutHelper,
-        \Magento\Framework\Locale\ResolverInterface $localeResolver,
-        \Magento\Framework\View\Result\PageFactory $resultPageFactory,
-        \Mobipaid\Mobipaid\Helper\Logger $logger,
-        \Mobipaid\Mobipaid\Helper\Core $helperCore,
-        \Magento\Checkout\Model\Session $checkoutSession,
-        \Magento\Sales\Model\Order $salesOrder,
-        \Magento\Quote\Model\Quote $modelQuote,
-        \Magento\Sales\Model\Service\InvoiceService $invoiceService,
-        \Magento\Framework\DB\Transaction $dbTransaction,
-        \Magento\Sales\Model\Order\Email\Sender\InvoiceSender $salesEmailInvoice,
-        \Magento\Sales\Model\Order\Email\Sender\OrderSender $salesEmailOrder,
-        \Magento\Catalog\Model\Session $catalogSession
-    ) {
-        parent::__construct($context);
-        $this->checkoutHelper = $checkoutHelper;
-        $this->localeResolver = $localeResolver;
-        $this->resultPageFactory = $resultPageFactory;
-        $this->logger = $logger;
-        $this->helperCore = $helperCore;
-        $this->checkoutSession = $checkoutSession;
-        $this->salesOrder = $salesOrder;
-        $this->modelQuote = $modelQuote;
-        $this->invoiceService = $invoiceService;
-        $this->dbTransaction = $dbTransaction;
-        $this->salesEmailInvoice = $salesEmailInvoice;
-        $this->salesEmailOrder = $salesEmailOrder;
-        $this->catalogSession = $catalogSession;
-    }
+ /**
+  * Generic error shown when a payment cannot be started.
+  */
+ protected const ERROR_PROCESSING = 'Error while Processing Request: please try again.';
 
-    /**
-     * get checkout session
-     *
-     * @return \Magento\Checkout\Model\Session
-     */
-    public function _getCheckoutSession()
-    {
-        return $this->checkoutHelper->getCheckout();
-    }
+ /**
+  * Checkout session of the current customer.
+  *
+  * @var CheckoutSession
+  */
+ protected CheckoutSession $checkoutSession;
 
-    /**
-     * get Quote from checkout session
-     *
-     * @return \Magento\Sales\Model\Quote
-     *
-     */
-    public function _getQuote()
-    {
-        if (!$this->modelQuote) {
-            $this->modelQuote = $this->_getCheckoutSession()->getQuote();
-        }
-        return $this->modelQuote;
-    }
+ /**
+  * Factory used to load orders by increment ID.
+  *
+  * @var OrderFactory
+  */
+ protected OrderFactory $orderFactory;
 
-    /**
-     * get last order object
-     *
-     * @return \Magento\Sales\Model\Order
-     */
-    public function _getOrder()
-    {
-        $order = $this->salesOrder;
-        $order->load($this->_getCheckoutSession()->getLastOrderId());
+ /**
+  * Loads and saves orders.
+  *
+  * @var OrderRepositoryInterface
+  */
+ protected OrderRepositoryInterface $orderRepository;
 
-        return $order;
-    }
+ /**
+  * Quote repository.
+  *
+  * @var CartRepositoryInterface
+  */
+ protected CartRepositoryInterface $cartRepository;
 
-    /**
-     * get an order based on increment id
-     * @param  string $incrementId
-     * @return \Magento\Sales\Model\Order
-     */
-    public function getOrderByIncerementId($incrementId)
-    {
-        $order = $this->salesOrder;
-        $order->loadByIncrementId($incrementId);
+ /**
+  * Writes redacted messages to the Mobipaid log.
+  *
+  * @var Logger
+  */
+ protected Logger $logger;
 
-        return $order;
-    }
+ /**
+  * Mobipaid helper.
+  *
+  * @var Core
+  */
+ protected Core $helperCore;
 
-    /**
-     * execute Payment
-     */
-    public function execute()
-    {
-        $this->logger->info('process generate payment form');
-        $this->order = $this->_getOrder();
-        $this->method = $this->order->getPayment()->getMethodInstance();
-        $methodTitle = $this->method->getTitle();
+ /**
+  * Webhook token service.
+  *
+  * @var WebhookToken
+  */
+ protected WebhookToken $webhookToken;
 
-        if ($this->order->getPayment()->getAdditionalInformation('is_payment_processed')) {
-            $this->_redirect(
-                'mobipaid/payment/handlereturn',
-                [
-                    'orderId' => $this->order->getIncrementId(),
-                    '_secure' => true
-                ]
-            );
-        }
+ /**
+  * Applies payment results to orders.
+  *
+  * @var PaymentProcessor
+  */
+ protected PaymentProcessor $paymentProcessor;
 
-        $paymentUrl = $this->catalogSession->getPaymentUrl();
-        
-        if (isset($responseStatus['status'])) {
-            if ($responseStatus['status'] == \Mobipaid\Mobipaid\Model\Method\AbstractMethod::FAILED_STATUS) {
-                $failedReasonCode = '';
-                if (isset($responseStatus['message'])) {
-                    $failedReasonCode = $responseStatus['message'];
-                }
-                $this->redirectError(__($failedReasonCode));
-            } else {
-                $this->_redirect(
-                    'mobipaid/payment/handlereturn',
-                    [
-                        'orderId' => $this->order->getIncrementId(),
-                        '_secure' => true
-                    ]
-                );
-            }
-        }
-        
-        $this->_redirect($paymentUrl);
-    }
+ /**
+  * Failure counter for the webhook endpoint.
+  *
+  * @var RateLimiter
+  */
+ protected RateLimiter $rateLimiter;
 
-    /**
-     * Add breadcrumbs
-     * @param \Magento\Framework\View\Result\Page $resultPage
-     * @return void
-     */
-    public function addBreadCrumbs($resultPage)
-    {
-        $breadcrumbs = $resultPage->getLayout()->getBlock('breadcrumbs');
-        $breadcrumbs->addCrumb(
-            'home',
-            [
-                'label' => __('Home'),
-                'title' => __('Home'),
-                'link' => $this->_url->getUrl('')
-            ]
-        );
-        $breadcrumbs->addCrumb(
-            $this->method->getCode(),
-            [
-                'label' => $this->method->getTitle(),
-                'title' => $this->method->getTitle()
-            ]
-        );
-    }
+ /**
+  * Client address reader, aware of trusted proxies.
+  *
+  * @var RemoteAddress
+  */
+ protected RemoteAddress $remoteAddress;
 
-    /**
-     * redirect to checkout page when error or warning happen
-     *
-     * @param string $errorIdentifier
-     * @param string $url
-     * @return void
-     *
-     */
-    public function redirectError($errorIdentifier, $url = 'checkout/cart')
-    {
-        $this->messageManager->addError(__($errorIdentifier));
-        $this->_redirect($url, ['_secure' => true]);
-    }
+ /**
+  * Create the controller.
+  *
+  * Every payment controller shares these dependencies,
+  * so subclasses do not declare their own constructor.
+  *
+  * @param Context $context Action context.
+  * @param CheckoutSession $checkoutSession Checkout session.
+  * @param OrderFactory $orderFactory Order factory.
+  * @param OrderRepositoryInterface $orderRepository Order repository.
+  * @param CartRepositoryInterface $cartRepository Quote repository.
+  * @param Logger $logger Mobipaid logger.
+  * @param Core $helperCore Mobipaid helper.
+  * @param WebhookToken $webhookToken Webhook token service.
+  * @param PaymentProcessor $paymentProcessor Payment result processor.
+  * @param RateLimiter $rateLimiter Webhook failure counter.
+  * @param RemoteAddress $remoteAddress Client address reader.
+  * @return void
+  */
+ public function __construct(
+  Context $context,
+  CheckoutSession $checkoutSession,
+  OrderFactory $orderFactory,
+  OrderRepositoryInterface $orderRepository,
+  CartRepositoryInterface $cartRepository,
+  Logger $logger,
+  Core $helperCore,
+  WebhookToken $webhookToken,
+  PaymentProcessor $paymentProcessor,
+  RateLimiter $rateLimiter,
+  RemoteAddress $remoteAddress
+ ) {
+  parent::__construct($context);
+  $this->checkoutSession = $checkoutSession;
+  $this->orderFactory = $orderFactory;
+  $this->orderRepository = $orderRepository;
+  $this->cartRepository = $cartRepository;
+  $this->logger = $logger;
+  $this->helperCore = $helperCore;
+  $this->webhookToken = $webhookToken;
+  $this->paymentProcessor = $paymentProcessor;
+  $this->rateLimiter = $rateLimiter;
+  $this->remoteAddress = $remoteAddress;
+ }
 
-    /**
-     * deactive quote
-     *
-     * @return void
-     */
-    public function deactiveQuote()
-    {
-        $quote = $this->modelQuote;
-        $quote->loadActive($this->_getCheckoutSession()->getLastQuoteId());
-        $quote->setReservedOrderId($this->salesOrder->getIncrementId());
-        $quote->setIsActive(false)->save();
-    }
+ /**
+  * Redirect the customer to the payment page.
+  *
+  * The URL saved by the form action is used once and only when it is https;
+  * a paid order goes to the return page instead.
+  *
+  * @return Redirect Redirect result.
+  */
+ public function execute()
+ {
+  $order = $this->getSessionOrder();
+  if (null === $order) {
+   return $this->redirectError(self::ERROR_PROCESSING);
+  }
 
-    /**
-     * get payment parameters
-     *
-     * @return array
-     */
-    public function getPaymentParameters()
-    {
-        $parameters = [];
-        $settings = $this->method->getMobipaidSettings();
-        $billingAddress = $this->order->getBillingAddress();
-        $currency = $this->checkoutSession->getQuote()->getQuoteCurrencyCode();
+  if ($order->getPayment()->getAdditionalInformation('is_payment_processed')) {
+   return $this->redirectToPath('mobipaid/payment/handlereturn', ['orderId' => $order->getIncrementId()]);
+  }
 
-        $parameters = [
-            'reference'    => $this->order->getIncrementId().time(),
-            'payment_type' => $this->paymentType,
-            'currency'     => $currency,
-            'amount'       => (float)$this->setFormatNumber($this->checkoutSession->getQuote()->getGrandTotal()),
-            'cart_items'   => $this->getCartItemsParameters()
-        ];
+  $paymentUrl = $this->checkoutSession->getData(self::SESSION_PAYMENT_URL, true);
+  if (!Security::isHttpsUrl($paymentUrl)) {
+   return $this->redirectError(self::ERROR_PROCESSING);
+  }
 
-         $parameters['cancel_url'] = $this->_url->getUrl(
-             'mobipaid/payment/handlecancel',
-             [
-                'orderId' => $this->order->getIncrementId(),
-                'trn_id' => $parameters['reference'],
-                '_secure' => true
-             ]
-         );
-        $parameters['return_url'] = $this->_url->getUrl(
-            'mobipaid/payment/handlereturn',
-            [
-                'orderId' => $this->order->getIncrementId(),
-                '_secure' => true
-            ]
-        );
+  return $this->resultRedirectFactory->create()->setUrl($paymentUrl);
+ }
 
-        if (version_compare($this->helperCore->getShopVersion(), '2.3.0', '<')) {
-            $statusUrl = "handlestatus";
-        } else {
-            $statusUrl = "handlestatuscsrf";
-        }
+ /**
+  * Get the customer's last order when it was paid with Mobipaid.
+  *
+  * The order comes from the checkout session, never from the
+  * request, so customers can only reach their own order.
+  *
+  * @return Order|null Order, or null when there is none.
+  */
+ protected function getSessionOrder(): ?Order
+ {
+  $order = $this->checkoutSession->getLastRealOrder();
 
-        $parameters['response_url'] = $this->_url->getUrl(
-            'mobipaid/payment/' . $statusUrl,
-            [
-                'orderId' => $this->order->getIncrementId(),
-                'securePayment' => $this->generatePaymentKey($parameters),
-                '_secure' => true
-            ]
-        );
+  if (!$order instanceof Order || !$order->getId() || !$this->isMobipaidOrder($order)) {
+   return null;
+  }
 
-        return $parameters;
-    }
+  return $order;
+ }
 
-     /**
-      * get cart items parameters
-      * @return array
-      */
-    protected function getCartItemsParameters()
-    {
-        $cartItems = [];
-        $count = 0;
-        $orderAllItems = $this->order->getAllItems();
+ /**
+  * Get the session order named by the orderId parameter.
+  *
+  * The parameter must match the session order exactly, so a
+  * link for another order is refused.
+  *
+  * @return Order|null Order, or null when it does not match.
+  */
+ protected function getRequestedSessionOrder(): ?Order
+ {
+  $order = $this->getSessionOrder();
+  $orderId = $this->getRequest()->getParam('orderId');
 
-        foreach ($orderAllItems as $orderItem) {
-            $product = $orderItem->getProduct();
-            $finalPrice = (float)$product->getFinalPrice();
-            $discountAmount = (float)$orderItem->getDiscountAmount();
-            $taxAmount = (float)$orderItem->getTaxAmount();
-            $price = (float)$product->getPrice();
-            $priceIncludeTax = $price + $taxAmount;
-            $cartItems[$count]['qty'] = (int)$orderItem->getQtyOrdered();
-            ;
-            $cartItems[$count]['name'] = $orderItem->getName();
-            $cartItems[$count]['unit_price'] = $priceIncludeTax;
-            $cartItems[$count]['sku'] = $orderItem->getSku();
+  if (null === $order || !is_string($orderId) || !hash_equals((string)$order->getIncrementId(), $orderId)) {
+   return null;
+  }
 
-            $count++;
-        }
-        
-        return $cartItems;
-    }
+  return $order;
+ }
 
-    /**
-     * set formated number with 2 digits
-     * @param string $number
-     */
-    public function setFormatNumber($number)
-    {
-        $number = (float) str_replace(',', '.', $number);
-        return number_format($number, 2, '.', '');
-    }
+ /**
+  * Load an order by increment ID.
+  *
+  * The ID format is checked first; an unknown ID
+  * returns null.
+  *
+  * @param mixed $incrementId Order increment ID from the request.
+  * @return Order|null Order, or null when it does not exist.
+  */
+ protected function loadOrderByIncrementId(mixed $incrementId): ?Order
+ {
+  if (!Security::isValidIncrementId($incrementId)) {
+   return null;
+  }
 
-    /**
-     * generate payment key
-     * @param  array $parameters
-     * @return string
-     */
-    public function generatePaymentKey($parameters)
-    {
-        $string = $parameters['currency'].$parameters['amount'];
-        $encryptionMethod = "md5";
+  $order = $this->orderFactory->create()->loadByIncrementId($incrementId);
 
-        return strtoupper($encryptionMethod($string));
-    }
+  return $order->getId() ? $order : null;
+ }
 
-    /**
-     * is payment signature equals generated signature
-     * @param string $paymentKey
-     * @param string $generatedKey
-     * @return boolean
-     */
-    public function isPaymentKeyEqualsGeneratedKey($paymentKey, $generatedKey)
-    {
-        if ($paymentKey == $paymentKey) {
-            $this->logger->info('Your payment data is authorized');
-            return true;
-        }
-        $this->logger->info('Your payment data cannot be authorized');
-        return false;
-    }
+ /**
+  * Tell whether an order is paid with a Mobipaid method.
+  *
+  * Other payment methods are never touched by
+  * these controllers.
+  *
+  * @param Order $order Order.
+  * @return bool True for a Mobipaid order.
+  */
+ protected function isMobipaidOrder(Order $order): bool
+ {
+  $payment = $order->getPayment();
 
-    /**
-     * create invoice
-     *
-     * @param \Magento\Sales\Model\Order $order
-     * @return void
-     *
-     */
-    public function createInvoice($order)
-    {
-        $invoiceService = $this->invoiceService;
+  return null !== $payment && str_starts_with((string)$payment->getMethod(), self::METHOD_PREFIX);
+ }
 
-        $invoice = $invoiceService->prepareInvoice($order);
-        $invoice->setRequestedCaptureCase(\Magento\Sales\Model\Order\Invoice::CAPTURE_ONLINE);
-        $invoice->register();
-        $invoice->getOrder()->setCustomerNoteNotify(false);
-        $invoice->getOrder()->setIsInProcess(true);
+ /**
+  * Build the payment link request for an order.
+  *
+  * Amount and currency come from the order; the response URL carries
+  * the webhook token that authenticates the payment result.
+  *
+  * @param Order $order Order being paid.
+  * @param string $reference Mobipaid reference of this attempt.
+  * @param string $token Webhook token.
+  * @return array Payment link request.
+  */
+ protected function getPaymentParameters(Order $order, string $reference, string $token): array
+ {
+  $orderId = (string)$order->getIncrementId();
 
-        $transactionSave = $this->dbTransaction;
-        $transactionSave->addObject($invoice)->addObject($invoice->getOrder())->save();
+  return [
+   'reference' => $reference,
+   'payment_type' => 'DB',
+   'currency' => strtoupper((string)$order->getOrderCurrencyCode()),
+   'amount' => (float)$this->setFormatNumber($order->getGrandTotal()),
+   'cart_items' => $this->getCartItemsParameters($order),
+   'cancel_url' => $this->_url->getUrl(
+    'mobipaid/payment/handlecancel',
+    ['orderId' => $orderId, 'trn_id' => $reference, '_secure' => true]
+   ),
+   'return_url' => $this->_url->getUrl(
+    'mobipaid/payment/handlereturn',
+    ['orderId' => $orderId, '_secure' => true]
+   ),
+   'response_url' => $this->_url->getUrl(
+    'mobipaid/payment/handlestatuscsrf',
+    ['orderId' => $orderId, 'mp_token' => $token, '_secure' => true]
+   ),
+  ];
+ }
 
-        $invoiceSender = $this->salesEmailInvoice;
-        $invoiceSender->send($invoice);
-    }
+ /**
+  * Build the cart items shown on the payment page.
+  *
+  * Child items of configurable and bundle products and free items are
+  * skipped; prices include tax, in the order currency.
+  *
+  * @param Order $order Order being paid.
+  * @return array List of items with name, sku, qty and unit_price.
+  */
+ protected function getCartItemsParameters(Order $order): array
+ {
+  $cartItems = [];
 
-    /**
-     * add order additional information
-     *
-     * @param \Magento\Sales\Model\Order $order
-     * @param array $responseStatus
-     * @return void
-     */
-    public function saveAdditionalInformation($order, $responseStatus)
-    {
-        $payment = $order->getPayment();
-        if (isset($responseStatus['payment_id'])) {
-            $payment->setAdditionalInformation('mobipaid_payment_id', $responseStatus['payment_id']);
-        }
-        if (isset($responseStatus['transaction_id'])) {
-            $payment->setAdditionalInformation('mobipaid_transaction_id', $responseStatus['transaction_id']);
-        }
-        if (isset($responseStatus['amount'])) {
-            $payment->setAdditionalInformation('mobipaid_amount', $responseStatus['amount']);
-        }
-        if (isset($responseStatus['result'])) {
-            $payment->setAdditionalInformation('mobipaid_result', $responseStatus['result']);
-        }
-        if (isset($responseStatus['currency'])) {
-            $payment->setAdditionalInformation('mobipaid_currency', $responseStatus['currency']);
-        }
-        if (isset($responseStatus['result_code'])) {
-            $payment->setAdditionalInformation('mobipaid_result_code', $responseStatus['result_code']);
-        }
-        if (isset($responseStatus['status'])) {
-            $payment->setAdditionalInformation('mobipaid_status', $responseStatus['status']);
-        }
-        
-        $payment->save();
-    }
+  foreach ($order->getAllItems() as $item) {
+   $unitPrice = round((float)$item->getPriceInclTax(), 2);
+   if ($item->getParentItem() || $unitPrice <= 0.0) {
+    continue;
+   }
 
-    /**
-     * validate payment
-     * @param  \Magento\Sales\Model\Order $order
-     * @param  array $responseStatus
-     * @return void
-     */
-    public function validatePayment($order, $responseStatus)
-    {
+   $cartItems[] = [
+    'name' => Security::plainText($item->getName()),
+    'sku' => Security::plainText($item->getSku()),
+    'qty' => (int)$item->getQtyOrdered(),
+    'unit_price' => $unitPrice,
+   ];
+  }
 
-        $this->logger->info('validate payment');
+  return $cartItems;
+ }
 
-        $currentStatus = $order->getPayment()->getAdditionalInformation('mobipaid_status');
+ /**
+  * Format a number with two decimals.
+  *
+  * A comma decimal separator is accepted, so locale
+  * formatted values are read correctly.
+  *
+  * @param mixed $number Number or numeric string.
+  * @return string Number with two decimals and a dot separator.
+  */
+ public function setFormatNumber(mixed $number): string
+ {
+  $number = (float)str_replace(',', '.', (string)$number);
 
-        if ($responseStatus['result'] == 'ACK') {
-            $responseStatus['status'] = 'payment_accepted';
-        } else {
-            $responseStatus['status'] = 'canceled';
-        }
+  return number_format($number, 2, '.', '');
+ }
 
-        $this->saveAdditionalInformation($order, $responseStatus);
+ /**
+  * Deactivate the quote of the customer's last order.
+  *
+  * The quote is kept active while the customer pays, so the cart is
+  * not lost when the payment is cancelled; it is closed on return.
+  *
+  * @param Order $order Paid or pending order.
+  * @return void
+  */
+ protected function deactivateQuote(Order $order): void
+ {
+  $quoteId = (int)$this->checkoutSession->getLastQuoteId();
+  if ($quoteId <= 0) {
+   return;
+  }
 
-        if (!isset($currentStatus)) {
-            $this->logger->info('processing payment');
-            $this->processPayment($order, $responseStatus);
-        } else {
-            if ($currentStatus == "pending") {
-                $this->logger->info('processing payment');
-                $this->updateOrderStatus($order, $responseStatus);
-            }
-        }
-    }
+  try {
+   $quote = $this->cartRepository->get($quoteId);
+   $quote->setIsActive(false);
+   $quote->setReservedOrderId($order->getIncrementId());
+   $this->cartRepository->save($quote);
+  } catch (LocalizedException $e) {
+   $this->logger->error('Mobipaid could not close quote ' . $quoteId . ': ' . $e->getMessage());
+  }
+ }
 
-    /**
-     * update order status
-     * @param  \Magento\Sales\Model\Order $order
-     * @param  array $responseStatus
-     * @return void
-     */
-    public function updateOrderStatus($order, $responseStatus)
-    {
-        $this->logger->info('update order status');
+ /**
+  * Redirect to the cart with an error message.
+  *
+  * The message is translated and shown on the next page
+  * through the message manager.
+  *
+  * @param string $message Untranslated error message.
+  * @param string $path Route to redirect to.
+  * @return Redirect Redirect result.
+  */
+ protected function redirectError(string $message, string $path = 'checkout/cart'): Redirect
+ {
+  $this->messageManager->addErrorMessage(__($message));
 
-        if ($responseStatus['status'] == "payment_accepted") {
-            $this->createInvoice($order);
-            $comment = $this->helperCore->getComment($responseStatus);
-            $order->addStatusHistoryComment($comment, 'payment_accepted')->save();
-            $this->logger->info('update order status to processed');
-        } elseif ($responseStatus['status'] == "canceled") {
-            if (isset($responseStatus['message'])) {
-                $order->getPayment()->setAdditionalInformation(
-                    'failed_reason_code',
-                    $responseStatus['message']
-                );
-            }
-            $comment = $this->helperCore->getComment($responseStatus);
-            $order->addStatusHistoryComment($comment, false);
-            $order->cancel();
-            $this->logger->info('update order status to failed');
-        }
-    }
+  return $this->redirectToPath($path);
+ }
 
-    /**
-     * process payment
-     * @param  \Magento\Sales\Model\Order $order
-     * @param  array $responseStatus
-     * @return void
-     */
-    public function processPayment($order, $responseStatus)
-    {
-        $this->logger->info('process payment');
-        $comment = $this->helperCore->getComment($responseStatus);
-        $orderSender = $this->salesEmailOrder;
-        $order->getPayment()->setAdditionalInformation('is_payment_processed', true)->save();
-        
-        if ($responseStatus['status'] == "payment_accepted") {
-            $this->logger->info('process payment with status payment_accepted');
-            $orderSender->send($order);
-            $this->createInvoice($order);
-            $order->addStatusHistoryComment($comment, false)->save();
-        } else {
-            $this->logger->info('process payment with status failed');
-            if (isset($responseStatus['message'])) {
-                $order->getPayment()->setAdditionalInformation(
-                    'failed_reason_code',
-                    $responseStatus['message']
-                )->save();
-            }
-            $order->addStatusHistoryComment($comment, false)->save();
-            $order->cancel()->save();
-        }
-    }
+ /**
+  * Redirect to a store route over https.
+  *
+  * Route parameters are passed to the URL builder,
+  * which encodes them.
+  *
+  * @param string $path Route path.
+  * @param array $params Route parameters.
+  * @return Redirect Redirect result.
+  */
+ protected function redirectToPath(string $path, array $params = []): Redirect
+ {
+  return $this->resultRedirectFactory->create()->setPath($path, $params + ['_secure' => true]);
+ }
 }

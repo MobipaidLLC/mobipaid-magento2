@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<ruleset name="Mobipaid">
+ <description>Magento 2 coding standard and PHP compatibility checks for the Mobipaid module.</description>
+
+ <file>./src/app/code/Mobipaid/Mobipaid</file>
+
+ <arg name="extensions" value="php,phtml"/>
+ <exclude-pattern>*.xml</exclude-pattern>
+ <exclude-pattern>*.js</exclude-pattern>
+ <exclude-pattern>*.html</exclude-pattern>
+ <exclude-pattern>*.css</exclude-pattern>
+ <exclude-pattern>*.less</exclude-pattern>
+ <arg value="sp"/>
+
+ <config name="testVersion" value="8.1-"/>
+
+ <!-- Magento 2 standard (security, escaping, SQL, docblocks), indented with one space per .editorconfig. -->
+ <rule ref="Magento2">
+  <exclude name="Magento2.GraphQL"/>
+  <exclude name="Magento2.Less"/>
+  <exclude name="Magento2.Html"/>
+  <exclude name="Squiz.CSS"/>
+ </rule>
+ <rule ref="Generic.WhiteSpace.ScopeIndent">
+  <properties>
+   <property name="indent" value="1"/>
+   <property name="tabIndent" value="false"/>
+  </properties>
+ </rule>
+ <rule ref="PSR2.Methods.FunctionCallSignature">
+  <properties>
+   <property name="indent" value="1"/>
+  </properties>
+ </rule>
+ <rule ref="Squiz.Functions.MultiLineFunctionDeclaration">
+  <properties>
+   <property name="indent" value="1"/>
+  </properties>
+ </rule>
+ <rule ref="PSR2.ControlStructures.SwitchDeclaration">
+  <properties>
+   <property name="indent" value="1"/>
+  </properties>
+ </rule>
+
+ <!-- PHP 8.1 (Magento 2.4.6) up to the newest version PHPCompatibility knows. -->
+ <rule ref="PHPCompatibility"/>
+</ruleset>

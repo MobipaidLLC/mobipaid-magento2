@@ -1,11 +1,12 @@
 <?php
+
 /**
- * Copyright © 2015 Magento. All rights reserved.
- * See COPYING.txt for license details.
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
 
-\Magento\Framework\Component\ComponentRegistrar::register(
-    \Magento\Framework\Component\ComponentRegistrar::MODULE,
-    'Mobipaid_Mobipaid',
-    __DIR__
-);
+declare(strict_types=1);
+
+use Magento\Framework\Component\ComponentRegistrar;
+
+ComponentRegistrar::register(ComponentRegistrar::MODULE, 'Mobipaid_Mobipaid', __DIR__);

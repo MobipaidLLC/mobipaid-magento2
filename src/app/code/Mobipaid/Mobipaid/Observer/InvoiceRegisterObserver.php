@@ -1,40 +1,44 @@
 <?php
 
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2015 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
 
 namespace Mobipaid\Mobipaid\Observer;
 
+use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Mobipaid\Mobipaid\Model\Method\AbstractMethod;
 
+/**
+ * Sets the "Payment Accepted" status when a Mobipaid invoice is registered.
+ *
+ * Listens to sales_order_invoice_register; orders paid with other
+ * methods are not touched.
+ *
+ * @since 1.0.0
+ */
 class InvoiceRegisterObserver implements ObserverInterface
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function execute(\Magento\Framework\Event\Observer $observer)
-    {
-        $order = $observer->getEvent()->getOrder();
-        $paymentMethod = $order->getPayment()->getMethod();
-        if (strpos($paymentMethod, 'mobipaid') !== false) {
-            $order->setStatus(\Mobipaid\Mobipaid\Model\Method\AbstractMethod::PAYMENT_ACCEPTED);
-            
-        }
-    }
+ /**
+  * Set the order status of a Mobipaid order.
+  *
+  * Only the status label changes; the order state is
+  * set by Magento's invoice flow.
+  *
+  * @param Observer $observer Event observer.
+  * @return void
+  */
+ public function execute(Observer $observer)
+ {
+  $order = $observer->getEvent()->getOrder();
+  $payment = $order ? $order->getPayment() : null;
+
+  if ($payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
+   $order->setStatus(AbstractMethod::PAYMENT_ACCEPTED);
+  }
+ }
 }
