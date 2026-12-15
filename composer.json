@@ -1,0 +1,37 @@
+{
+ "name": "mobipaid/mobipaid-magento2-dev",
+ "description": "Development tooling for the Mobipaid Magento 2 payment module",
+ "type": "project",
+ "license": "GPL-3.0-or-later",
+ "require": {
+  "php": ">=8.2"
+ },
+ "require-dev": {
+  "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+  "magento/magento-coding-standard": "^42",
+  "phpunit/phpunit": "^11.5",
+  "psr/log": "^3.0",
+  "squizlabs/php_codesniffer": "^3.13"
+ },
+ "autoload-dev": {
+  "psr-4": {
+   "Mobipaid\\Mobipaid\\": "src/app/code/Mobipaid/Mobipaid/",
+   "Mobipaid\\Mobipaid\\Test\\": "tests/"
+  }
+ },
+ "config": {
+  "allow-plugins": {
+   "dealerdirect/phpcodesniffer-composer-installer": true
+  },
+  "sort-packages": true
+ },
+ "scripts": {
+  "lint": "phpcs",
+  "lint:compat": "phpcs --standard=PHPCompatibility --runtime-set testVersion 8.1- --extensions=php,phtml src/app/code/Mobipaid/Mobipaid",
+  "test": "phpunit --no-coverage",
+  "test:coverage": [
+   "@php tests/run-coverage.php",
+   "@php tests/coverage-check.php coverage/php/clover.xml"
+  ]
+ }
+}
