@@ -1,71 +1,87 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Controller\Payment;
 
-class HandleReturn extends \Mobipaid\Mobipaid\Controller\Payment\Index
+use Magento\Framework\Controller\Result\Redirect;
+use Magento\Payment\Model\InfoInterface;
+use Mobipaid\Mobipaid\Helper\Security;
+use Mobipaid\Mobipaid\Model\Method\AbstractMethod;
+use Mobipaid\Mobipaid\Model\PaymentProcessor;
+
+/**
+ * Handles the customer's return from the Mobipaid payment page.
+ *
+ * The payment status is never taken from this request: it only shows the
+ * result the webhook saved, or a "still processing" notice.
+ *
+ * @since 1.0.0
+ */
+class HandleReturn extends Index
 {
-    /**
-     * execute payment handlereturn
-     */
-    public function execute()
-    {
-        $this->logger->info('process return url');
+ /**
+  * Show the success page, or the cart for a cancelled payment.
+  *
+  * Only the customer's own order is shown; a late webhook leaves
+  * the order pending and the customer gets a notice.
+  *
+  * @return Redirect Redirect result.
+  */
+ public function execute()
+ {
+  $order = $this->getRequestedSessionOrder();
+  if (null === $order) {
+   $this->logger->warning('Mobipaid return link refused: order does not match the session');
+   return $this->redirectError(self::ERROR_PROCESSING);
+  }
 
-        $orderId = $this->getRequest()->getParam('orderId');
-        $this->_order = $this->getOrderByIncerementId($orderId);
+  $payment = $order->getPayment();
+  $status = $payment->getAdditionalInformation('mobipaid_status');
 
-        $additionalInformation = $this->_order->getPayment()->getAdditionalInformation();
-        $this->logger->info('payment additional information : ', $additionalInformation);
+  if (PaymentProcessor::STATUS_CANCELED === $status || $order->isCanceled()) {
+   $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': payment failed');
+   return $this->redirectError('order already canceled');
+  }
 
-        if (isset($additionalInformation['mobipaid_status'])) {
-            if ($additionalInformation['mobipaid_status'] == "canceled") {
-                $this->logger->info('process return url : failed payment');
-                $this->redirectError("order already canceled");
-            } else {
-                $this->logger->info('process return url : success payment');
-                $this->deactiveQuote();
-                $this->_getCheckoutSession()->setLastRealOrderId($this->_order->getIncrementId());
-                $this->_redirect('checkout/onepage/success', ['_secure' => true]);
-            }
-        } else {
-            $this->logger->info('process return url : late status url');
-            $payment = $this->_order->getPayment();
-            $paymentMethod = $this->_order->getPayment()->getMethod();
-            $this->method = $this->_order->getPayment()->getMethodInstance();
+  if (AbstractMethod::PAYMENT_ACCEPTED !== $status) {
+   $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': waiting for the webhook');
+   $this->markPending($payment);
+   $this->orderRepository->save($order);
+   $this->messageManager->addWarningMessage(
+    __('Your order on') . ' ' . $payment->getMethodInstance()->getShopName() . ' ' . __('is in the process.')
+     . ' ' . __('Please back again after a minutes and check your order history')
+   );
+  }
 
-            $transaction_id = $this->getRequest()->getParam('transaction_id');
-            $payment->setAdditionalInformation('mobipaid_transaction_id', $transaction_id);
-            $payment->setAdditionalInformation(
-                'mobipaid_status',
-                'pending'
-            );
-            $payment->save();
+  $this->deactivateQuote($order);
 
-            $this->deactiveQuote();
-            $this->_getCheckoutSession()->setLastRealOrderId($this->_order->getIncrementId());
-            $message = __('Your order on').' '.
-                $this->method->getShopName().' '.
-                __('is in the process').' '.
-                __('Please back again after a minutes and check your order history", "Please back again after a minutes and check your order history');
-            $this->messageManager->addWarning($message);
-            $this->_redirect('checkout/onepage/success', ['_secure' => true]);
-        }
-    }
+  return $this->redirectToPath('checkout/onepage/success');
+ }
+
+ /**
+  * Mark a payment as waiting for its webhook.
+  *
+  * The transaction ID from the return URL is saved only when it
+  * is well formed, and a status set by the webhook is never changed.
+  *
+  * @param InfoInterface $payment Order payment.
+  * @return void
+  */
+ private function markPending(InfoInterface $payment): void
+ {
+  if (null === $payment->getAdditionalInformation('mobipaid_status')) {
+   $payment->setAdditionalInformation('mobipaid_status', AbstractMethod::PENDING);
+  }
+
+  $transactionId = $this->getRequest()->getParam('transaction_id');
+  if (Security::isValidPaymentId($transactionId)) {
+   $payment->setAdditionalInformation('mobipaid_transaction_id', $transactionId);
+  }
+ }
 }

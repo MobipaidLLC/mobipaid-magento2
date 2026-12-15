@@ -1,75 +1,130 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Block\Adminhtml\Order\View;
 
-class Info extends \Magento\Sales\Block\Adminhtml\Order\AbstractOrder
+use Magento\Backend\Block\Template\Context;
+use Magento\Framework\Registry;
+use Magento\Sales\Block\Adminhtml\Order\AbstractOrder;
+use Magento\Sales\Helper\Admin;
+use Mobipaid\Mobipaid\Helper\Core;
+
+/**
+ * Shows the Mobipaid payment details on the admin order page.
+ *
+ * Renders order/view/info.phtml in the payment information box;
+ * every value is escaped by the template.
+ *
+ * @since 1.0.0
+ */
+class Info extends AbstractOrder
 {
-    /**
-     * @var \Mobipaid\Mobipaid\Helper\Core
-     */
-    private $helperCore;
+ /**
+  * Payment details shown in the admin, in display order.
+  */
+ public const DISPLAYED_FIELDS = [
+  'mobipaid_transaction_id' => 'Transaction ID',
+  'mobipaid_status' => 'Order Status',
+  'mobipaid_payment_id' => 'Payment ID',
+ ];
 
-    /**
-     * @param \Magento\Backend\Block\Template\Context $context
-     * @param \Magento\Framework\Registry $registry
-     * @param \Magento\Sales\Helper\Admin $adminHelper
-     * @param \Mobipaid\Mobipaid\Helper\Core $helperCore
-     * @param array $data
-     */
-    public function __construct(
-        \Magento\Backend\Block\Template\Context $context,
-        \Magento\Framework\Registry $registry,
-        \Magento\Sales\Helper\Admin $adminHelper,
-        \Mobipaid\Mobipaid\Helper\Core $helperCore,
-        array $data = []
-    ) {
-        parent::__construct($context, $registry, $adminHelper, $data);
-        $this->helperCore = $helperCore;
-    }
+ /**
+  * Mobipaid helper.
+  *
+  * @var Core
+  */
+ private Core $helperCore;
 
-    /**
-     * get additional information by name
-     * @param string $name
-     * @return string
-     */
-    public function getAdditionalInfo($name)
-    {
-        return $this->getOrder()->getPayment()->getAdditionalInformation($name);
-    }
+ /**
+  * Create the block.
+  *
+  * Arguments follow Magento's admin order block,
+  * followed by the Mobipaid helper.
+  *
+  * @param Context $context Block context.
+  * @param Registry $registry Registry that holds the current order.
+  * @param Admin $adminHelper Sales admin helper.
+  * @param Core $helperCore Mobipaid helper.
+  * @param array $data Block data.
+  * @return void
+  */
+ public function __construct(
+  Context $context,
+  Registry $registry,
+  Admin $adminHelper,
+  Core $helperCore,
+  array $data = []
+ ) {
+  parent::__construct($context, $registry, $adminHelper, $data);
+  $this->helperCore = $helperCore;
+ }
 
-    /**
-     * get all additional informations
-     * @return array
-     */
-    public function getAllAdditionalInfo()
-    {
-        return $this->getOrder()->getPayment()->getAdditionalInformation();
-    }
+ /**
+  * Get one payment detail.
+  *
+  * Returns the raw stored value;
+  * the template escapes it.
+  *
+  * @param string $name Additional information key.
+  * @return mixed Stored value, or null.
+  */
+ public function getAdditionalInfo($name)
+ {
+  return $this->getOrder()->getPayment()->getAdditionalInformation($name);
+ }
 
-    /**
-     * get country name by country iso code
-     * @param string $countryIsoCode
-     * @return string
-     */
-    public function getCountryNameByIsoCode($countryIsoCode)
-    {
-        return $this->helperCore->getCountryName($countryIsoCode);
-    }
+ /**
+  * Get all payment details.
+  *
+  * Returns the raw stored values;
+  * the template escapes them.
+  *
+  * @return array Additional information.
+  */
+ public function getAllAdditionalInfo()
+ {
+  return (array)$this->getOrder()->getPayment()->getAdditionalInformation();
+ }
+
+ /**
+  * Get the Mobipaid details to display.
+  *
+  * Only the known fields are returned, as plain strings,
+  * so internal values such as the webhook secret are never shown.
+  *
+  * @return array<string, string> Additional information keys mapped to values.
+  */
+ public function getDisplayedInfo(): array
+ {
+  $info = $this->getAllAdditionalInfo();
+  $rows = [];
+
+  foreach (array_keys(self::DISPLAYED_FIELDS) as $key) {
+   if (isset($info[$key]) && is_scalar($info[$key]) && '' !== (string)$info[$key]) {
+    $rows[$key] = (string)$info[$key];
+   }
+  }
+
+  return $rows;
+ }
+
+ /**
+  * Get a country name from an ISO code.
+  *
+  * Accepts alpha-2 or alpha-3 codes and returns
+  * an empty string for unknown codes.
+  *
+  * @param string $countryIsoCode ISO 3166-1 code.
+  * @return string Country name.
+  */
+ public function getCountryNameByIsoCode($countryIsoCode)
+ {
+  return $this->helperCore->getCountryName((string)$countryIsoCode);
+ }
 }

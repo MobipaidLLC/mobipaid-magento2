@@ -1,37 +1,55 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Controller\Payment;
 
-class HandleCancel extends \Mobipaid\Mobipaid\Controller\Payment\Index
-{
-    /**
-     * execute payment handlecancel
-     */
-    public function execute()
-    {
-        $orderId = $this->getRequest()->getParam('orderId');
-        $this->_order = $this->getOrderByIncerementId($orderId);
-        
-        $this->logger->info('process cancel url');
+use Magento\Framework\Controller\Result\Redirect;
+use Mobipaid\Mobipaid\Model\WebhookToken;
 
-        $this->_order->cancel()->save();
-        $this->redirectError('You already cancel the payment');
-    }
+/**
+ * Handles a customer who cancels on the Mobipaid payment page.
+ *
+ * Cancels only the customer's own order, only when the link carries the
+ * reference of the current payment attempt, and never a paid order.
+ *
+ * @since 1.0.0
+ */
+class HandleCancel extends Index
+{
+ /**
+  * Cancel the unpaid order and send the customer back to the cart.
+  *
+  * A link for another order or an old attempt is refused,
+  * so it cannot be used to cancel orders by guessing IDs.
+  *
+  * @return Redirect Redirect result.
+  */
+ public function execute()
+ {
+  $order = $this->getRequestedSessionOrder();
+  $reference = null === $order
+   ? ''
+   : (string)$order->getPayment()->getAdditionalInformation(WebhookToken::REFERENCE_KEY);
+  $trnId = $this->getRequest()->getParam('trn_id');
+
+  if (null === $order || '' === $reference || !is_string($trnId) || !hash_equals($reference, $trnId)) {
+   $this->logger->warning('Mobipaid cancel link refused: order or reference does not match the session');
+   return $this->redirectError(self::ERROR_PROCESSING);
+  }
+
+  if ($this->paymentProcessor->isPaid($order)) {
+   return $this->redirectToPath('mobipaid/payment/handlereturn', ['orderId' => $order->getIncrementId()]);
+  }
+
+  $this->logger->info('Mobipaid payment cancelled by the customer for order #' . $order->getIncrementId());
+  $this->paymentProcessor->cancel($order, (string)__('The customer cancelled the Mobipaid payment.'));
+
+  return $this->redirectError('You already cancel the payment');
+ }
 }

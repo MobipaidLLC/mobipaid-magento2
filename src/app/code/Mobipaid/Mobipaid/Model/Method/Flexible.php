@@ -1,27 +1,42 @@
 <?php
+
 /**
- * Magento
- *
- * NOTICE OF LICENSE
- *
- * This source file is subject to the Open Software License (OSL 3.0)
- * that is bundled with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://opensource.org/licenses/osl-3.0.php
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to license@magentocommerce.com so we can send you a copy immediately.
- *
- *
- * @package     Mobipaid
- * @copyright   Copyright (c) 2020 Mobipaid
- * @license     http://opensource.org/licenses/osl-3.0.php  Open Software License (OSL 3.0)
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
  */
+
+declare(strict_types=1);
+
 namespace Mobipaid\Mobipaid\Model\Method;
 
+/**
+ * Mobipaid payment method shown at checkout.
+ *
+ * The customer picks the card or wallet on the Mobipaid
+ * payment page, so one method covers every option.
+ *
+ * @since 1.0.0
+ */
 class Flexible extends AbstractMethod
 {
-    public $_code= 'mobipaid_flexible';
-    public $brand = 'FLEXIBLE';
-    public $logo = 'flexible.png';
+ /**
+  * Payment method code.
+  *
+  * @var string
+  */
+ protected $_code = 'mobipaid_flexible';
+
+ /**
+  * Brand name of the method.
+  *
+  * @var string
+  */
+ public $brand = 'FLEXIBLE';
+
+ /**
+  * Logo file name in view/frontend/web/images.
+  *
+  * @var string
+  */
+ public $logo = 'flexible.png';
 }
