@@ -1,19 +1,17 @@
-<?php $additionalInfos = $block->getAllAdditionalInfo(); ?>
+<?php
 
-<?php if (isset($additionalInfos['mobipaid_transaction_id'])): ?>
-    <div class="additional-information-item">
-        <?= /* @noEscape */ __('Transaction ID') .' : ' . $additionalInfos['mobipaid_transaction_id'] ?>
-    </div>
-<?php endif; ?>
+/**
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
+ */
 
-<?php if (isset($additionalInfos['mobipaid_status'])): ?>
-    <div class="additional-information-item">
-        <?= /* @noEscape */ __('Order Status') .' : ' . __($additionalInfos['mobipaid_status']) ?>
-    </div>
-<?php endif; ?>
+/** @var \Mobipaid\Mobipaid\Block\Adminhtml\Order\View\Info $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
 
-<?php if (isset($additionalInfos['mobipaid_payment_id'])): ?>
-    <div class="additional-information-item">
-        <?= /* @noEscape */ __('Payment ID') .' : ' . $additionalInfos['mobipaid_payment_id'] ?>
-    </div>
-<?php endif; ?>
+<?php foreach ($block->getDisplayedInfo() as $key => $value): ?>
+ <div class="additional-information-item">
+  <?= $escaper->escapeHtml(__($block::DISPLAYED_FIELDS[$key])) ?> :
+  <?= $escaper->escapeHtml('mobipaid_status' === $key ? __($value) : $value) ?>
+ </div>
+<?php endforeach; ?>

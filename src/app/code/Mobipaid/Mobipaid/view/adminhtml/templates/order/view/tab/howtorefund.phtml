@@ -1,32 +1,48 @@
+<?php
+
+/**
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
+ */
+
+/** @var \Mobipaid\Mobipaid\Block\Adminhtml\Order\View\Tab\Howtorefund $block */
+/** @var \Magento\Framework\Escaper $escaper */
+
+$mobipaidRefundGuides = [
+ 'How to execute a Full Refund?' => [
+  'On administration panel go to menu : Sales > Orders',
+  'Select the transaction that you want to refund',
+  'Click invoice menu on the left side',
+  'Click the invoice data on the right side',
+  'Click on Credit memo',
+  'Then click the refund button',
+ ],
+ 'How to execute a Partial Refund?' => [
+  'On administration panel go to menu : Sales > Orders',
+  'Select the transaction that you want to refund',
+  'Click invoice menu on the left side',
+  'Click the invoice data on the right side',
+  'Click on Credit memo',
+  'Choose the product quantity that you want to refund at Qty to Refund column',
+  'Click the Update Qty’s button',
+  'Input Refund Shipping, Adjustment Refund, Adjustment Fee',
+  'Then click the refund button',
+ ],
+];
+?>
+
 <section class="admin__page-section edit-howtorefund">
-    <div class="howtorefund-block-title">
-        <h2><?= /* @noEscape */ __('How to execute a Full Refund?') ?></h2>
-    </div>
-    <div class="howtorefund-block-item">
-        <ol type="1">
-            <li><?= /* @noEscape */ __('On administration panel go to menu : Sales > Orders') ?></li>
-            <li><?= /* @noEscape */ __('Select the transaction that you want to refund') ?></li>
-            <li><?= /* @noEscape */ __('Click invoice menu on the left side') ?></li>
-            <li><?= /* @noEscape */ __('Click the invoice data on the right side') ?></li>
-            <li><?= /* @noEscape */ __('Click on Credit memo') ?></li>
-            <li><?= /* @noEscape */ __('Then click the refund button') ?></li>
-        </ol>
-    </div>
-    <div class="howtorefund-separator"></div>
-    <div class="howtorefund-block-title">
-        <h2><?= /* @noEscape */ __('How to execute a Partial Refund?') ?></h2>
-    </div>
-    <div class="howtorefund-block-item">
-        <ol type="1">
-            <li><?= /* @noEscape */ __('On administration panel go to menu : Sales > Orders') ?></li>
-            <li><?= /* @noEscape */ __('Select the transaction that you want to refund') ?></li>
-            <li><?= /* @noEscape */ __('Click invoice menu on the left side') ?></li>
-            <li><?= /* @noEscape */ __('Click the invoice data on the right side') ?></li>
-            <li><?= /* @noEscape */ __('Click on Credit memo') ?></li>
-            <li><?= /* @noEscape */ __('Choose the product quantity that you want to refund at Qty to Refund column') ?></li>
-            <li><?= /* @noEscape */ __('Click the Update Qty’s button') ?></li>
-            <li><?= /* @noEscape */ __('Input Refund Shipping, Adjustment Refund, Adjustment Fee') ?></li>
-            <li><?= /* @noEscape */ __('Then click the refund button') ?></li>
-        </ol>
-    </div>
+ <?php foreach ($mobipaidRefundGuides as $mobipaidTitle => $mobipaidSteps): ?>
+  <div class="howtorefund-block-title">
+   <h2><?= $escaper->escapeHtml(__($mobipaidTitle)) ?></h2>
+  </div>
+  <div class="howtorefund-block-item">
+   <ol type="1">
+    <?php foreach ($mobipaidSteps as $mobipaidStep): ?>
+     <li><?= $escaper->escapeHtml(__($mobipaidStep)) ?></li>
+    <?php endforeach; ?>
+   </ol>
+  </div>
+  <div class="howtorefund-separator"></div>
+ <?php endforeach; ?>
 </section>
