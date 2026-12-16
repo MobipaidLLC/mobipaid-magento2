@@ -774,10 +774,39 @@ namespace Magento\Config\Block\System\Config\Form {
  }
 }
 
+namespace Magento\Framework\App\Cache {
+ interface TypeListInterface {}
+}
+
 namespace Magento\Config\Model\Config\Backend {
  class Encrypted extends \Magento\Framework\DataObject
  {
   public bool $parentCalled = false;
+
+  protected $_config;
+
+  protected $_encryptor;
+
+  public function __construct(
+   \Magento\Framework\Model\Context $context,
+   \Magento\Framework\Registry $registry,
+   \Magento\Framework\App\Config\ScopeConfigInterface $config,
+   \Magento\Framework\App\Cache\TypeListInterface $cacheTypeList,
+   \Magento\Framework\Encryption\EncryptorInterface $encryptor,
+   ?\Magento\Framework\Model\ResourceModel\AbstractResource $resource = null,
+   ?\Magento\Framework\Data\Collection\AbstractDb $resourceCollection = null,
+   array $data = []
+  ) {
+   $this->_config = $config;
+   $this->_encryptor = $encryptor;
+   parent::__construct($data);
+  }
+
+  /** Same lookup as Magento's Value::getOldValue(). */
+  public function getOldValue()
+  {
+   return (string)$this->_config->getValue($this->getPath(), $this->getScope() ?: 'default', $this->getScopeCode());
+  }
 
   public function beforeSave()
   {
@@ -1088,5 +1117,7 @@ namespace Magento\Store\Model {
  interface StoreManagerInterface
  {
   public function getStore($storeId = null);
+
+  public function getStores($withDefault = false, $codeKey = false);
  }
 }

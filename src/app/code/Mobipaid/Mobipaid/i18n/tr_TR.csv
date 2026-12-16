@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Ödeme Ön Provizyonu"
 "Invalid Credential", "Geçersiz Kimlik Bilgileri"
 "Payment Accepted", "Ödeme Kabul Edildi"
+"Mobipaid rejected the access key: %1", "Mobipaid erişim anahtarını reddetti: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Erişim anahtarı Mobipaid ile doğrulanamadı. Lütfen daha sonra tekrar deneyin veya Mobipaid desteğiyle iletişime geçin."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Mobipaid POS bağlantınız %1 kabul etmiyor. Para birimini Mobipaid hesabınızdaki POS bağlantısına ekleyin ve yeniden kaydedin."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid, %1 para birimini POS bağlantınıza ekleyemedi: %2"

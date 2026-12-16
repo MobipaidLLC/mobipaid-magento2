@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Förhandsauktorisering av betalning"
 "Invalid Credential", "Ogiltiga inloggningsuppgifter"
 "Payment Accepted", "Betalning godkänd"
+"Mobipaid rejected the access key: %1", "Mobipaid avvisade åtkomstnyckeln: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Åtkomstnyckeln kunde inte kontrolleras hos Mobipaid. Försök igen senare eller kontakta Mobipaids support."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Din Mobipaid POS-länk accepterar inte %1. Lägg till valutan i POS-länken i ditt Mobipaid-konto och spara igen."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid kunde inte lägga till %1 i din POS-länk: %2"

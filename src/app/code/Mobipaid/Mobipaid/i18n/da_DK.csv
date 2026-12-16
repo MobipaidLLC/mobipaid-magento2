@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Forhåndsgodkendelse af betaling"
 "Invalid Credential", "Ugyldige legitimationsoplysninger"
 "Payment Accepted", "Betaling accepteret"
+"Mobipaid rejected the access key: %1", "Mobipaid afviste adgangsnøglen: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Adgangsnøglen kunne ikke kontrolleres hos Mobipaid. Prøv igen senere, eller kontakt Mobipaid-support."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Dit Mobipaid POS-link accepterer ikke %1. Tilføj valutaen til POS-linket i din Mobipaid-konto, og gem igen."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid kunne ikke tilføje %1 til dit POS-link: %2"

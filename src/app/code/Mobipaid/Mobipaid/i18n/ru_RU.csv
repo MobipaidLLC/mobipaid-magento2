@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Предварительная авторизация платежа"
 "Invalid Credential", "Недействительные учётные данные"
 "Payment Accepted", "Платёж принят"
+"Mobipaid rejected the access key: %1", "Mobipaid отклонил ключ доступа: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Не удалось проверить ключ доступа в Mobipaid. Повторите попытку позже или обратитесь в поддержку Mobipaid."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Ваша POS-ссылка Mobipaid не принимает %1. Добавьте валюту в POS-ссылку в аккаунте Mobipaid и сохраните снова."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid не удалось добавить %1 в вашу POS-ссылку: %2"

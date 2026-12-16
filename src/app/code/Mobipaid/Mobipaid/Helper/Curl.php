@@ -39,9 +39,14 @@ class Curl extends AbstractHelper
  public const CONNECT_TIMEOUT = 10;
 
  /**
-  * Attempts for a GET request; POST is never retried.
+  * Attempts for a GET request; POST and PUT are never retried.
   */
  public const MAX_GET_ATTEMPTS = 3;
+
+ /**
+  * HTTP methods the client may send.
+  */
+ public const METHODS = ['GET', 'POST', 'PUT'];
 
  /**
   * HTTP status codes whose JSON body is returned to the caller.
@@ -84,12 +89,12 @@ class Curl extends AbstractHelper
   * Send a request to the Mobipaid API.
   *
   * The URL, method and access key are validated first; GET is retried on
-  * network errors and 5xx responses, POST is sent once.
+  * network errors and 5xx responses, POST and PUT are sent once.
   *
   * @param string $url Absolute API URL.
-  * @param array $request Request body, sent as JSON for POST.
+  * @param array $request Request body, sent as JSON for POST and PUT.
   * @param string $accessKey Mobipaid access key.
-  * @param string $method GET or POST.
+  * @param string $method GET, POST or PUT.
   * @param bool $isJsonDecoded Return the decoded array instead of the raw body.
   * @return array|string|false Response body, or false when the request failed.
   */
@@ -100,30 +105,79 @@ class Curl extends AbstractHelper
   string $method = 'GET',
   bool $isJsonDecoded = true
  ): array|string|false {
+  $response = $this->exchange($url, $request, $accessKey, $method);
+
+  if (null === $response || $response['status'] >= 500) {
+   return false;
+  }
+
+  return $this->readResponse($response['status'], $response['body'], $isJsonDecoded);
+ }
+
+ /**
+  * Send a request and return the HTTP status with the decoded body.
+  *
+  * For callers that must tell API errors apart; status 0 means the
+  * request was blocked or never got a response.
+  *
+  * @param string $url Absolute API URL.
+  * @param array $request Request body, sent as JSON for POST and PUT.
+  * @param string $accessKey Mobipaid access key.
+  * @param string $method GET, POST or PUT.
+  * @return array{status: int, body: array} Status and decoded JSON body.
+  */
+ public function request(string $url, array $request, string $accessKey, string $method = 'GET'): array
+ {
+  $response = $this->exchange($url, $request, $accessKey, $method);
+  if (null === $response) {
+   return ['status' => 0, 'body' => []];
+  }
+
+  $this->logger->info('Mobipaid API response', $response);
+  $decoded = json_decode($response['body'], true, 32);
+
+  return ['status' => $response['status'], 'body' => is_array($decoded) ? $decoded : []];
+ }
+
+ /**
+  * Validate a request, send it and retry GET when it is safe to do so.
+  *
+  * Returns the last response, which may still be a 5xx after the
+  * final attempt, or null when it was blocked or never answered.
+  *
+  * @param string $url Absolute API URL.
+  * @param array $request Request body.
+  * @param string $accessKey Mobipaid access key.
+  * @param string $method GET, POST or PUT.
+  * @return array{status: int, body: string}|null Last response, or null.
+  */
+ private function exchange(string $url, array $request, string $accessKey, string $method): ?array
+ {
   $method = strtoupper($method);
 
-  if (!$this->isAllowedUrl($url) || !in_array($method, ['GET', 'POST'], true)) {
+  if (!$this->isAllowedUrl($url) || !in_array($method, self::METHODS, true)) {
    $this->logger->error('Mobipaid API request blocked: URL or method not allowed', ['url' => $url]);
-   return false;
+   return null;
   }
 
   if (!Security::isValidAccessKey($accessKey)) {
    $this->logger->error('Mobipaid API request blocked: access key is missing or malformed');
-   return false;
+   return null;
   }
 
   $attempts = 'GET' === $method ? self::MAX_GET_ATTEMPTS : 1;
   $body = (string)json_encode($request, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  $response = null;
 
   for ($attempt = 1; $attempt <= $attempts; $attempt++) {
    $response = $this->send($url, $method, $body, $accessKey);
 
    if (null !== $response && $response['status'] < 500) {
-    return $this->readResponse($response['status'], $response['body'], $isJsonDecoded);
+    break;
    }
   }
 
-  return false;
+  return $response;
  }
 
  /**
@@ -153,7 +207,7 @@ class Curl extends AbstractHelper
   * can decide whether to retry.
   *
   * @param string $url Absolute API URL.
-  * @param string $method GET or POST.
+  * @param string $method GET, POST or PUT.
   * @param string $body JSON body.
   * @param string $accessKey Mobipaid access key.
   * @return array{status: int, body: string}|null Response, or null on a network error.
@@ -162,7 +216,8 @@ class Curl extends AbstractHelper
  {
   $client = $this->curlFactory->create();
   $client->setTimeout(self::TIMEOUT);
-  $client->setOptions([
+  // Magento's client has no put(): PUT is a POST with a custom request method.
+  $client->setOptions(('PUT' === $method ? [CURLOPT_CUSTOMREQUEST => 'PUT'] : []) + [
    CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
    CURLOPT_FOLLOWLOCATION => false,
    CURLOPT_MAXREDIRS => 0,
@@ -178,7 +233,7 @@ class Curl extends AbstractHelper
   ]);
 
   try {
-   if ('POST' === $method) {
+   if ('GET' !== $method) {
     $client->post($url, $body);
    } else {
     $client->get($url);

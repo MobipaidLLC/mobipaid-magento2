@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "付款預先授權"
 "Invalid Credential", "憑證無效"
 "Payment Accepted", "付款已接受"
+"Mobipaid rejected the access key: %1", "Mobipaid 拒絕了存取金鑰：%1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "無法透過 Mobipaid 驗證存取金鑰。請稍後重試或聯絡 Mobipaid 支援。"
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "您的 Mobipaid POS 連結不接受 %1。請在 Mobipaid 帳戶中將該貨幣新增至 POS 連結，然後重新儲存。"
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid 無法將 %1 新增至您的 POS 連結：%2"

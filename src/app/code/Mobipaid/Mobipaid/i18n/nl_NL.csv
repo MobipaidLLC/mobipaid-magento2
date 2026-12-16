@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Pre-autorisatie van betaling"
 "Invalid Credential", "Ongeldige inloggegevens"
 "Payment Accepted", "Betaling geaccepteerd"
+"Mobipaid rejected the access key: %1", "Mobipaid heeft de toegangssleutel geweigerd: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "De toegangssleutel kon niet worden gecontroleerd bij Mobipaid. Probeer het later opnieuw of neem contact op met Mobipaid-support."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Uw Mobipaid POS-link accepteert %1 niet. Voeg de valuta toe aan de POS-link in uw Mobipaid-account en sla opnieuw op."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid kon %1 niet aan uw POS-link toevoegen: %2"

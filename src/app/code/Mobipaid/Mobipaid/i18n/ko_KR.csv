@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "결제 사전 승인"
 "Invalid Credential", "잘못된 자격 증명"
 "Payment Accepted", "결제 승인됨"
+"Mobipaid rejected the access key: %1", "Mobipaid에서 액세스 키를 거부했습니다: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Mobipaid에서 액세스 키를 확인할 수 없습니다. 나중에 다시 시도하거나 Mobipaid 지원팀에 문의하세요."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Mobipaid POS 링크가 %1을(를) 허용하지 않습니다. Mobipaid 계정에서 POS 링크에 통화를 추가한 후 다시 저장하세요."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid에서 POS 링크에 %1을(를) 추가할 수 없습니다: %2"

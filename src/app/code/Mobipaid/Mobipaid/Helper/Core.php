@@ -390,6 +390,57 @@ class Core extends AbstractHelper
  }
 
  /**
+  * Get the merchant's POS link settings.
+  *
+  * Answers 200 only for an access key the API accepts,
+  * so it also checks the key before settings are saved.
+  *
+  * @return array{status: int, body: array} Status and decoded body.
+  */
+ public function getPosLink(): array
+ {
+  return $this->curl->request($this->getApiUrl() . '/pos', [], $this->accessKey);
+ }
+
+ /**
+  * Create the merchant's POS link.
+  *
+  * Called when no POS link exists yet; accepts the given currencies
+  * with tips, MOTO and the share button turned off.
+  *
+  * @param string[] $currencies Currencies the POS link accepts.
+  * @return array{status: int, body: array} Status and decoded body.
+  */
+ public function createPosLink(array $currencies): array
+ {
+  $body = [
+   'currency' => array_values($currencies),
+   'auto_generate_ref_number' => 0,
+   'ref_number_suffix' => 1,
+   'ref_number_prefix' => 'MP',
+   'tip_enabled' => false,
+   'moto_enabled' => false,
+   'share_button_enabled' => false,
+  ];
+
+  return $this->curl->request($this->getApiUrl() . '/pos', $body, $this->accessKey, 'POST');
+ }
+
+ /**
+  * Replace the merchant's POS link settings.
+  *
+  * PUT /pos resets every setting left out of the body,
+  * so build the body with PosLink::updateBody().
+  *
+  * @param array $body Complete POS link settings.
+  * @return array{status: int, body: array} Status and decoded body.
+  */
+ public function updatePosLink(array $body): array
+ {
+  return $this->curl->request($this->getApiUrl() . '/pos', $body, $this->accessKey, 'PUT');
+ }
+
+ /**
   * Refund a Mobipaid payment.
   *
   * The payment ID is checked before it is placed in the URL

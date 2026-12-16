@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "Preautorización del pago"
 "Invalid Credential", "Credenciales no válidas"
 "Payment Accepted", "Pago aceptado"
+"Mobipaid rejected the access key: %1", "Mobipaid rechazó la clave de acceso: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "No se pudo comprobar la clave de acceso con Mobipaid. Inténtelo de nuevo más tarde o contacte con el soporte de Mobipaid."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Su enlace POS de Mobipaid no acepta %1. Añada la moneda al enlace POS en su cuenta de Mobipaid y vuelva a guardar."
+"Mobipaid could not add %1 to your POS link: %2", "Mobipaid no pudo añadir %1 a su enlace POS: %2"

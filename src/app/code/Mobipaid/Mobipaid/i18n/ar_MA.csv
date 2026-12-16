@@ -45,3 +45,7 @@
 "Pre-Authorization of Payment", "التفويض المسبق للدفع"
 "Invalid Credential", "بيانات اعتماد غير صالحة"
 "Payment Accepted", "تم قبول الدفع"
+"Mobipaid rejected the access key: %1", "رفضت Mobipaid مفتاح الوصول: %1"
+"The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "تعذر التحقق من مفتاح الوصول لدى Mobipaid. يرجى المحاولة لاحقًا أو التواصل مع دعم Mobipaid."
+"Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "رابط نقطة البيع في Mobipaid لا يقبل %1. أضف العملة إلى رابط نقطة البيع في حساب Mobipaid ثم احفظ مرة أخرى."
+"Mobipaid could not add %1 to your POS link: %2", "تعذر على Mobipaid إضافة %1 إلى رابط نقطة البيع: %2"
