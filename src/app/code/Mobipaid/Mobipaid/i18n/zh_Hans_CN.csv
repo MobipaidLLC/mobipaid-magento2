@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "无法通过 Mobipaid 验证访问密钥。请稍后重试或联系 Mobipaid 支持。"
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "您的 Mobipaid POS 链接不接受 %1。请在 Mobipaid 账户中将该货币添加到 POS 链接，然后重新保存。"
 "Mobipaid could not add %1 to your POS link: %2", "Mobipaid 无法将 %1 添加到您的 POS 链接：%2"
+"We are sorry, currency is not supported. Please contact us.", "抱歉，不支持该币种。请联系我们。"
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "订单 #%2 取消后，Mobipaid 收到了一笔付款（付款 ID：%1）。请在您的 Mobipaid 账户中退款，或为客户创建新订单。"
+"Mobipaid payment for cancelled order #%1", "已取消订单 #%1 的 Mobipaid 付款"

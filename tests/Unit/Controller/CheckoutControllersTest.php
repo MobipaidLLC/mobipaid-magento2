@@ -119,6 +119,15 @@ final class CheckoutControllersTest extends TestCase
   $this->assertStringContainsString('payment link not created for order #000000001', $this->logLines());
  }
 
+ public function test_form_explains_an_unsupported_currency(): void
+ {
+  $body = '{"result":"failed","error_field":"currency","error_message":"Currency not supported"}';
+  $controller = $this->controller(Form::class, [], $this->payableOrder(), ['core' => $this->core(static fn() => [422, $body])]);
+
+  $this->assertSame('checkout/cart', $controller->execute()->path);
+  $this->assertSame(['We are sorry, currency is not supported. Please contact us.'], $this->env['messages']->errors);
+ }
+
  public function test_index_redirects_once_to_the_saved_payment_url(): void
  {
   $order = $this->order();

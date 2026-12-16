@@ -24,6 +24,11 @@ use Mobipaid\Mobipaid\Helper\Security;
 class Form extends Index
 {
  /**
+  * Shown when the Mobipaid POS link does not accept the order currency.
+  */
+ private const ERROR_CURRENCY = 'We are sorry, currency is not supported. Please contact us.';
+
+ /**
   * Order states in which a payment may still be started.
   */
  private const PAYABLE_STATES = [Order::STATE_NEW, Order::STATE_PENDING_PAYMENT];
@@ -62,7 +67,9 @@ class Form extends Index
    $this->logger->error('Mobipaid payment link not created for order #' . $order->getIncrementId(), [
     'response' => $response,
    ]);
-   return $this->redirectError(self::ERROR_PROCESSING);
+
+   $isCurrencyError = is_array($response) && 'currency' === ($response['error_field'] ?? null);
+   return $this->redirectError($isCurrencyError ? self::ERROR_CURRENCY : self::ERROR_PROCESSING);
   }
 
   $this->checkoutSession->setData(self::SESSION_PAYMENT_URL, $paymentUrl);

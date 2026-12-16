@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Impossibile verificare la chiave di accesso con Mobipaid. Riprova più tardi o contatta l'assistenza Mobipaid."
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Il tuo link POS Mobipaid non accetta %1. Aggiungi la valuta al link POS nel tuo account Mobipaid, poi salva di nuovo."
 "Mobipaid could not add %1 to your POS link: %2", "Mobipaid non ha potuto aggiungere %1 al tuo link POS: %2"
+"We are sorry, currency is not supported. Please contact us.", "Siamo spiacenti, la valuta non è supportata. Contattaci."
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "Mobipaid ha ricevuto un pagamento (ID pagamento: %1) dopo l'annullamento dell'ordine #%2. Rimborsalo dal tuo account Mobipaid oppure crea un nuovo ordine per il cliente."
+"Mobipaid payment for cancelled order #%1", "Pagamento Mobipaid per l'ordine annullato #%1"

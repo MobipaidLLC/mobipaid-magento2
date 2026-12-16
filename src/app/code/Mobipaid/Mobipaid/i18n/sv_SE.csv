@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Åtkomstnyckeln kunde inte kontrolleras hos Mobipaid. Försök igen senare eller kontakta Mobipaids support."
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Din Mobipaid POS-länk accepterar inte %1. Lägg till valutan i POS-länken i ditt Mobipaid-konto och spara igen."
 "Mobipaid could not add %1 to your POS link: %2", "Mobipaid kunde inte lägga till %1 i din POS-länk: %2"
+"We are sorry, currency is not supported. Please contact us.", "Vi beklagar, valutan stöds inte. Kontakta oss."
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "Mobipaid tog emot en betalning (betalnings-ID: %1) efter att order #%2 avbröts. Återbetala den i ditt Mobipaid-konto eller skapa en ny order åt kunden."
+"Mobipaid payment for cancelled order #%1", "Mobipaid-betalning för avbruten order #%1"

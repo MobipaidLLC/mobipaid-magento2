@@ -143,6 +143,13 @@ namespace Magento\Framework {
  }
 }
 
+namespace Magento\Framework\Notification {
+ interface NotifierInterface
+ {
+  public function addMajor($title, $description, $url = '', $isInternal = true);
+ }
+}
+
 namespace Magento\Framework\Exception {
 
  use Magento\Framework\Phrase;
@@ -907,7 +914,7 @@ namespace Magento\Payment\Model\Method {
    return $this->_canRefundInvoicePartial;
   }
 
-  public function isAvailable($quote = null)
+  public function isAvailable(?\Magento\Quote\Api\Data\CartInterface $quote = null)
   {
    return true;
   }
@@ -926,6 +933,13 @@ namespace Magento\Payment\Helper {
    }
    return $this->methods[$code];
   }
+ }
+}
+
+namespace Magento\Quote\Api\Data {
+ interface CartInterface
+ {
+  public function getStoreId();
  }
 }
 

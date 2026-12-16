@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Mobipaid でアクセスキーを確認できませんでした。しばらくしてから再試行するか、Mobipaid サポートにお問い合わせください。"
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Mobipaid の POS リンクは %1 を受け付けていません。Mobipaid アカウントで POS リンクに通貨を追加してから、もう一度保存してください。"
 "Mobipaid could not add %1 to your POS link: %2", "Mobipaid は POS リンクに %1 を追加できませんでした: %2"
+"We are sorry, currency is not supported. Please contact us.", "申し訳ありません。この通貨には対応していません。お問い合わせください。"
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "注文 #%2 のキャンセル後に Mobipaid が支払い（支払い ID: %1）を受け取りました。Mobipaid アカウントで返金するか、お客様の新しい注文を作成してください。"
+"Mobipaid payment for cancelled order #%1", "キャンセル済み注文 #%1 への Mobipaid 支払い"

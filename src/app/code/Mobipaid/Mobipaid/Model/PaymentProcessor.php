@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Mobipaid\Mobipaid\Model;
 
 use Magento\Framework\DB\TransactionFactory;
+use Magento\Framework\Notification\NotifierInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Email\Sender\InvoiceSender;
@@ -50,6 +51,11 @@ class PaymentProcessor
   * Payment status saved for a failed or cancelled payment.
   */
  public const STATUS_CANCELED = 'canceled';
+
+ /**
+  * Payment status saved when Mobipaid confirms a payment for a cancelled order.
+  */
+ public const STATUS_PAID_AFTER_CANCEL = 'paid_after_cancel';
 
  /**
   * Loads and saves orders.
@@ -101,6 +107,13 @@ class PaymentProcessor
  private Logger $logger;
 
  /**
+  * Adds messages to the admin notification inbox.
+  *
+  * @var NotifierInterface
+  */
+ private NotifierInterface $notifier;
+
+ /**
   * Create the processor.
   *
   * A new database transaction is created for every invoice,
@@ -113,6 +126,7 @@ class PaymentProcessor
   * @param OrderSender $orderSender Order email sender.
   * @param Core $helperCore Mobipaid helper.
   * @param Logger $logger Mobipaid logger.
+  * @param NotifierInterface $notifier Admin notification inbox.
   * @return void
   */
  public function __construct(
@@ -122,7 +136,8 @@ class PaymentProcessor
   InvoiceSender $invoiceSender,
   OrderSender $orderSender,
   Core $helperCore,
-  Logger $logger
+  Logger $logger,
+  NotifierInterface $notifier
  ) {
   $this->orderRepository = $orderRepository;
   $this->invoiceService = $invoiceService;
@@ -131,6 +146,7 @@ class PaymentProcessor
   $this->orderSender = $orderSender;
   $this->helperCore = $helperCore;
   $this->logger = $logger;
+  $this->notifier = $notifier;
  }
 
  /**
@@ -171,21 +187,27 @@ class PaymentProcessor
    return self::RESULT_MISMATCH;
   }
 
+  if ($order->isCanceled()) {
+   return $this->applyPaymentAfterCancel($order, $result);
+  }
+
   return $this->applySuccess($order, $result);
  }
 
  /**
   * Tell whether an order is already paid.
   *
-  * An order is paid once Mobipaid accepted the payment, it has an
-  * invoice, or it has moved on to processing or later.
+  * An order is paid once Mobipaid accepted the payment (also after a cancellation),
+  * it has an invoice, or it has moved on to processing or later.
   *
   * @param Order $order Order.
   * @return bool True when the order must not change again.
   */
  public function isPaid(Order $order): bool
  {
-  return AbstractMethod::PAYMENT_ACCEPTED === $order->getPayment()->getAdditionalInformation('mobipaid_status')
+  $status = $order->getPayment()->getAdditionalInformation('mobipaid_status');
+
+  return in_array($status, [AbstractMethod::PAYMENT_ACCEPTED, self::STATUS_PAID_AFTER_CANCEL], true)
    || $order->hasInvoices()
    || in_array($order->getState(), [Order::STATE_PROCESSING, Order::STATE_COMPLETE, Order::STATE_CLOSED], true);
  }
@@ -286,6 +308,49 @@ class PaymentProcessor
 
   $this->sendEmails($order, $invoice);
   $this->logger->info('Mobipaid webhook processed for order #' . $order->getIncrementId() . ': payment successful');
+
+  return self::RESULT_OK;
+ }
+
+ /**
+  * Record a payment that Mobipaid confirmed after the order was cancelled.
+  *
+  * A cancelled order cannot be invoiced, so the payment is saved on the order
+  * and the admin is told to refund it or reinstate the sale; answered with 200.
+  *
+  * @param Order $order Cancelled order.
+  * @param array $result Normalised result.
+  * @return int HTTP status: 200 or 500.
+  */
+ private function applyPaymentAfterCancel(Order $order, array $result): int
+ {
+  $orderId = (string)$order->getIncrementId();
+  $payment = $order->getPayment();
+  $payment->setAdditionalInformation('mobipaid_payment_id', $result['payment_id']);
+  $payment->setAdditionalInformation('mobipaid_amount', (string)$result['amount']);
+  $payment->setAdditionalInformation('mobipaid_currency', $result['currency']);
+  $payment->setAdditionalInformation('mobipaid_result', $result['status']);
+  $payment->setAdditionalInformation('mobipaid_status', self::STATUS_PAID_AFTER_CANCEL);
+
+  $message = (string)__(
+   // phpcs:ignore Generic.Files.LineLength.TooLong -- One literal, so the i18n collector finds it.
+   'Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.',
+   $result['payment_id'],
+   $orderId
+  );
+
+  try {
+   $order->addStatusHistoryComment($message);
+   $this->orderRepository->save($order);
+  } catch (\Exception $e) {
+   $this->logger->error('Mobipaid could not save the late payment of order #' . $orderId . ': ' . $e->getMessage());
+   return self::RESULT_ERROR;
+  }
+
+  $this->logger->error(
+   'Mobipaid payment ' . $result['payment_id'] . ' received after order #' . $orderId . ' was cancelled'
+  );
+  $this->notifier->addMajor((string)__('Mobipaid payment for cancelled order #%1', $orderId), $message);
 
   return self::RESULT_OK;
  }

@@ -37,6 +37,7 @@ use Mobipaid\Mobipaid\Model\RateLimiter;
 use Mobipaid\Mobipaid\Model\WebhookToken;
 use Mobipaid\Mobipaid\Test\Doubles\FakeCache;
 use Mobipaid\Mobipaid\Test\Doubles\FakeCartRepository;
+use Mobipaid\Mobipaid\Test\Doubles\FakeNotifier;
 use Mobipaid\Mobipaid\Test\Doubles\FakeOrderRepository;
 use Mobipaid\Mobipaid\Test\Doubles\FakeUrl;
 use Mobipaid\Mobipaid\Test\Doubles\MemoryLogger;
@@ -51,6 +52,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
  protected MemoryLogger $logs;
 
+ /** Admin inbox of the processor() doubles. */
+ protected FakeNotifier $notifier;
+
  /** HTTP client factory of the last core() call; its clients record every request. */
  protected CurlFactory $http;
 
@@ -63,6 +67,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
   Order::$registry = [];
   ComponentRegistrar::$paths = [];
   $this->logs = new MemoryLogger();
+  $this->notifier = new FakeNotifier();
   $this->http = new CurlFactory(static fn() => [200, '{}']);
  }
 
@@ -115,7 +120,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
    new InvoiceSender(),
    new OrderSender(),
    $core ?? $this->core(),
-   $this->logger()
+   $this->logger(),
+   $this->notifier
   );
  }
 

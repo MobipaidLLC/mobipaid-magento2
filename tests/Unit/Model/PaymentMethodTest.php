@@ -4,6 +4,7 @@
 
 namespace Mobipaid\Mobipaid\Test\Unit\Model;
 
+use Magento\Quote\Api\Data\CartInterface;
 use Magento\Framework\Api\AttributeValueFactory;
 use Magento\Framework\Api\ExtensionAttributesFactory;
 use Magento\Framework\App\Config\FakeScopeConfig;
@@ -68,7 +69,7 @@ final class PaymentMethodTest extends TestCase
   $this->assertTrue($method->getOrderPlaceRedirectUrl());
   $this->assertTrue($method->isMethodActive('mobipaid_flexible'));
   $this->assertFalse($method->isMethodActive('other'));
-  $this->assertFalse($method->canRefundPartialPerInvoice());
+  $this->assertTrue($method->canRefundPartialPerInvoice());
   $this->assertInstanceOf(Core::class, $method->getHelperCore());
   $this->assertSame('ID', $method->getLangCode());
   $this->assertSame([
@@ -88,6 +89,18 @@ final class PaymentMethodTest extends TestCase
   $this->assertSame(3, end($this->config->calls)[2]);
   $method->getGeneralConfig('title', 5);
   $this->assertSame(['general/mobipaid_settings/title', 'store', 5], end($this->config->calls));
+ }
+
+ public function test_available_only_with_a_well_formed_access_key_of_the_quote_store(): void
+ {
+  $quote = $this->createStub(CartInterface::class);
+  $quote->method('getStoreId')->willReturn(7);
+
+  $this->assertTrue($this->method()->isAvailable($quote));
+  $this->assertSame(['general/mobipaid_settings/access_key', 'store', 7], end($this->config->calls));
+  $this->assertTrue($this->method()->isAvailable());
+  $this->assertFalse($this->method(['general/mobipaid_settings/access_key' => null])->isAvailable($quote));
+  $this->assertFalse($this->method(['general/mobipaid_settings/access_key' => (new FakeEncryptor())->encrypt("bad\nkey")])->isAvailable());
  }
 
  public function test_language_code_falls_back_to_en(): void

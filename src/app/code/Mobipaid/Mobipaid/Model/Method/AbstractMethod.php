@@ -24,6 +24,7 @@ use Magento\Payment\Helper\Data as PaymentHelper;
 use Magento\Payment\Model\InfoInterface;
 use Magento\Payment\Model\Method\AbstractMethod as PaymentAbstractMethod;
 use Magento\Payment\Model\Method\Logger as PaymentLogger;
+use Magento\Quote\Api\Data\CartInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment;
 use Magento\Store\Model\ScopeInterface;
@@ -124,11 +125,11 @@ abstract class AbstractMethod extends PaymentAbstractMethod
  protected $_canRefund = true;
 
  /**
-  * Partial refunds per invoice are disabled; credit memo adjustments are locked.
+  * Partial refunds are allowed: Mobipaid refunds any amount up to what was paid.
   *
   * @var bool
   */
- protected $_canRefundInvoicePartial = false;
+ protected $_canRefundInvoicePartial = true;
 
  /**
   * Payment method code.
@@ -433,14 +434,44 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   */
  public function getMobipaidGeneralSettings()
  {
-  $encryptedKey = (string)$this->getGeneralConfig('access_key');
-
   return [
    'payment_method_title' => $this->getGeneralConfig('payment_method_title'),
    'payment_method_description' => $this->getGeneralConfig('payment_method_description'),
    'mobipaid_log' => $this->getGeneralConfig('mobipaid_log'),
-   'access_key' => '' === $encryptedKey ? '' : trim((string)$this->encryptorInterface->decrypt($encryptedKey)),
+   'access_key' => $this->getAccessKey(),
   ];
+ }
+
+ /**
+  * Tell whether Mobipaid can be offered at checkout.
+  *
+  * Magento's own checks must pass and the store needs a well-formed access key,
+  * so customers never pick a method that can only fail.
+  *
+  * @param CartInterface|null $quote Quote being checked out.
+  * @return bool True when the method is available.
+  */
+ public function isAvailable(?CartInterface $quote = null)
+ {
+  $storeId = $quote ? $quote->getStoreId() : null;
+
+  return parent::isAvailable($quote) && Security::isValidAccessKey($this->getAccessKey($storeId));
+ }
+
+ /**
+  * Get the decrypted access key for a store.
+  *
+  * Reads the encrypted setting of the given store (the current one when null)
+  * and trims it; an unset key gives an empty string.
+  *
+  * @param int|string|null $storeId Store ID.
+  * @return string Access key, or an empty string.
+  */
+ private function getAccessKey($storeId = null): string
+ {
+  $encryptedKey = (string)$this->getGeneralConfig('access_key', $storeId);
+
+  return '' === $encryptedKey ? '' : trim((string)$this->encryptorInterface->decrypt($encryptedKey));
  }
 
  /**

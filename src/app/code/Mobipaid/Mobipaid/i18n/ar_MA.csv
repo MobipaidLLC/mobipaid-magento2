@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "تعذر التحقق من مفتاح الوصول لدى Mobipaid. يرجى المحاولة لاحقًا أو التواصل مع دعم Mobipaid."
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "رابط نقطة البيع في Mobipaid لا يقبل %1. أضف العملة إلى رابط نقطة البيع في حساب Mobipaid ثم احفظ مرة أخرى."
 "Mobipaid could not add %1 to your POS link: %2", "تعذر على Mobipaid إضافة %1 إلى رابط نقطة البيع: %2"
+"We are sorry, currency is not supported. Please contact us.", "نأسف، العملة غير مدعومة. يرجى التواصل معنا."
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "استلمت Mobipaid دفعة (معرّف الدفع: %1) بعد إلغاء الطلب #%2. قم بردّها من حسابك في Mobipaid، أو أنشئ طلبًا جديدًا للعميل."
+"Mobipaid payment for cancelled order #%1", "دفعة Mobipaid لطلب ملغى #%1"

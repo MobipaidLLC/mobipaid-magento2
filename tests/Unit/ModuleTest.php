@@ -32,7 +32,6 @@ use Mobipaid\Mobipaid\Model\PaymentConfigProvider;
 use Mobipaid\Mobipaid\Model\PosLinkValidator;
 use Mobipaid\Mobipaid\Observer\InvoiceRegisterObserver;
 use Mobipaid\Mobipaid\Observer\QuoteSubmitSuccessObserver;
-use Mobipaid\Mobipaid\Observer\RemoveAdjustments;
 use Mobipaid\Mobipaid\Setup\Patch\Data\InitialInstall;
 use Mobipaid\Mobipaid\Test\Doubles\FakeOrderRepository;
 use Mobipaid\Mobipaid\Test\TestCase;
@@ -82,49 +81,6 @@ final class ModuleTest extends TestCase
   $this->assertFalse($other->getIsActive());
 
   (new QuoteSubmitSuccessObserver(new Auth()))->execute(self::observer([]));
- }
-
- public function test_remove_adjustments_adds_the_layout_handle_for_mobipaid_credit_memos(): void
- {
-  $method = new class {
-   public bool $partial = false;
-
-   public function canRefundPartialPerInvoice()
-   {
-    return $this->partial;
-   }
-  };
-  $order = $this->order();
-  $order->getPayment()->setMethodInstance($method);
-  $repository = new FakeOrderRepository([5 => $order, 6 => $this->order([], [], 'checkmo'), 7 => new DataObject()]);
-
-  $run = function (string $action, $orderId) use ($repository): array {
-   $update = new class {
-    public array $handles = [];
-
-    public function addHandle(string $handle): void
-    {
-     $this->handles[] = $handle;
-    }
-   };
-   $layout = new DataObject(['update' => $update]);
-   $observer = new RemoveAdjustments(new Http(['order_id' => $orderId]), $this->logger(), $repository);
-   $observer->execute(self::observer(['full_action_name' => $action, 'layout' => $layout]));
-
-   return $update->handles;
-  };
-
-  $this->assertSame(['sales_order_creditmemo_new_remove_adjustments'], $run('sales_order_creditmemo_new', '5'));
-  $this->assertSame([], $run('sales_order_view', '5'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '6'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '7'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', 'abc'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '0'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '404'));
-  $this->assertStringContainsString('credit memo check skipped', $this->logLines());
-
-  $method->partial = true;
-  $this->assertSame([], $run('sales_order_creditmemo_new', '5'));
  }
 
  public function test_data_patch_upserts_the_statuses(): void

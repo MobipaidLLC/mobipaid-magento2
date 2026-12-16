@@ -67,8 +67,8 @@ final class DocblockFormatTest extends TestCase
 
  public function test_checker_finds_every_module_file(): void
  {
-  $this->assertCount(32, self::php_files());
-  $this->assertCount(6, self::js_files());
+  $this->assertCount(31, self::php_files());
+  $this->assertCount(5, self::js_files());
  }
  public function test_checker_rejects_badly_formatted_docblocks(): void
  {

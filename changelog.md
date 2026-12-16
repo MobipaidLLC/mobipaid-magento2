@@ -1,3 +1,11 @@
+## Unreleased
+
+- record payments that arrive after an order was cancelled and notify the admin instead of failing
+- hide Mobipaid at checkout until a valid access key is saved
+- allow partial refunds from the credit memo
+- show a clear message when the order currency is not supported
+- check the access key and add missing store currencies to the POS link before saving
+
 ## 1.1.0 - 15 Dec 2026 - shop version compatible Magento 2.4.6 - 2.4.9
 
 - update compatibility with magento 2.4.9 and php 8.5 (minimum magento 2.4.6, php 8.1)

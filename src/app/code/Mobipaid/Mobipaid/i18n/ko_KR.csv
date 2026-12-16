@@ -49,3 +49,6 @@
 "The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.", "Mobipaid에서 액세스 키를 확인할 수 없습니다. 나중에 다시 시도하거나 Mobipaid 지원팀에 문의하세요."
 "Your Mobipaid POS link does not accept %1. Add the currency to the POS link in your Mobipaid account, then save again.", "Mobipaid POS 링크가 %1을(를) 허용하지 않습니다. Mobipaid 계정에서 POS 링크에 통화를 추가한 후 다시 저장하세요."
 "Mobipaid could not add %1 to your POS link: %2", "Mobipaid에서 POS 링크에 %1을(를) 추가할 수 없습니다: %2"
+"We are sorry, currency is not supported. Please contact us.", "죄송합니다. 지원되지 않는 통화입니다. 문의해 주세요."
+"Mobipaid received a payment (payment ID: %1) after order #%2 was cancelled. Refund it in your Mobipaid account, or create a new order for the customer.", "주문 #%2이(가) 취소된 후 Mobipaid가 결제(결제 ID: %1)를 받았습니다. Mobipaid 계정에서 환불하거나 고객을 위한 새 주문을 만드세요."
+"Mobipaid payment for cancelled order #%1", "취소된 주문 #%1의 Mobipaid 결제"
