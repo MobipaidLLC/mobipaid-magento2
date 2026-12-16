@@ -1,4 +1,4 @@
-## Unreleased
+## 1.1.1 - 16 Dec 2026 - shop version compatible Magento 2.4.6 - 2.4.9
 
 - record payments that arrive after an order was cancelled and notify the admin instead of failing
 - hide Mobipaid at checkout until a valid access key is saved
