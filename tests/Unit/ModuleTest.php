@@ -13,7 +13,11 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Event\Event;
 use Magento\Framework\Event\Observer;
+use Magento\Framework\App\Cache\TypeListInterface;
+use Magento\Framework\App\Config\FakeScopeConfig;
+use Magento\Framework\Encryption\FakeEncryptor;
 use Magento\Framework\Exception\ValidatorException;
+use Magento\Framework\Model\Context as ModelContext;
 use Magento\Framework\Registry;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\View\Asset\Repository;
@@ -25,9 +29,9 @@ use Mobipaid\Mobipaid\Block\Adminhtml\System\Config\Config;
 use Mobipaid\Mobipaid\Model\Config\Backend\AccessKey;
 use Mobipaid\Mobipaid\Model\Method\Flexible;
 use Mobipaid\Mobipaid\Model\PaymentConfigProvider;
+use Mobipaid\Mobipaid\Model\PosLinkValidator;
 use Mobipaid\Mobipaid\Observer\InvoiceRegisterObserver;
 use Mobipaid\Mobipaid\Observer\QuoteSubmitSuccessObserver;
-use Mobipaid\Mobipaid\Observer\RemoveAdjustments;
 use Mobipaid\Mobipaid\Setup\Patch\Data\InitialInstall;
 use Mobipaid\Mobipaid\Test\Doubles\FakeOrderRepository;
 use Mobipaid\Mobipaid\Test\TestCase;
@@ -79,49 +83,6 @@ final class ModuleTest extends TestCase
   (new QuoteSubmitSuccessObserver(new Auth()))->execute(self::observer([]));
  }
 
- public function test_remove_adjustments_adds_the_layout_handle_for_mobipaid_credit_memos(): void
- {
-  $method = new class {
-   public bool $partial = false;
-
-   public function canRefundPartialPerInvoice()
-   {
-    return $this->partial;
-   }
-  };
-  $order = $this->order();
-  $order->getPayment()->setMethodInstance($method);
-  $repository = new FakeOrderRepository([5 => $order, 6 => $this->order([], [], 'checkmo'), 7 => new DataObject()]);
-
-  $run = function (string $action, $orderId) use ($repository): array {
-   $update = new class {
-    public array $handles = [];
-
-    public function addHandle(string $handle): void
-    {
-     $this->handles[] = $handle;
-    }
-   };
-   $layout = new DataObject(['update' => $update]);
-   $observer = new RemoveAdjustments(new Http(['order_id' => $orderId]), $this->logger(), $repository);
-   $observer->execute(self::observer(['full_action_name' => $action, 'layout' => $layout]));
-
-   return $update->handles;
-  };
-
-  $this->assertSame(['sales_order_creditmemo_new_remove_adjustments'], $run('sales_order_creditmemo_new', '5'));
-  $this->assertSame([], $run('sales_order_view', '5'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '6'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '7'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', 'abc'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '0'));
-  $this->assertSame([], $run('sales_order_creditmemo_new', '404'));
-  $this->assertStringContainsString('credit memo check skipped', $this->logLines());
-
-  $method->partial = true;
-  $this->assertSame([], $run('sales_order_creditmemo_new', '5'));
- }
-
  public function test_data_patch_upserts_the_statuses(): void
  {
   $connection = $this->createMock(AdapterInterface::class);
@@ -148,22 +109,80 @@ final class ModuleTest extends TestCase
   $this->assertSame([], InitialInstall::getDependencies());
  }
 
- public function test_access_key_is_validated_before_it_is_encrypted(): void
+ /** An access key backend model whose POS link validator is a mock. */
+ private function accessKey(array $data, PosLinkValidator $validator, array $saved = []): AccessKey
  {
-  foreach (['  ' . self::LIVE_KEY . "\n" => self::LIVE_KEY, '******' => '******', '' => ''] as $input => $saved) {
-   $backend = new AccessKey(['value' => $input]);
-   $this->assertSame($backend, $backend->beforeSave());
-   $this->assertTrue($backend->parentCalled);
-   $this->assertSame($saved, $backend->getValue());
-  }
+  return new AccessKey(
+   new ModelContext(),
+   new Registry(),
+   new FakeScopeConfig($saved),
+   $this->createStub(TypeListInterface::class),
+   new FakeEncryptor(),
+   $validator,
+   null,
+   null,
+   $data
+  );
+ }
 
-  $backend = new AccessKey(['value' => 'bad key <script>']);
+ public function test_access_key_is_validated_with_mobipaid_before_it_is_encrypted(): void
+ {
+  $validator = $this->createMock(PosLinkValidator::class);
+  $validator->expects($this->once())->method('validate')->with(self::LIVE_KEY, 'websites', 2);
+
+  $backend = $this->accessKey(['value' => '  ' . self::LIVE_KEY . "\n", 'scope' => 'websites', 'scope_id' => '2'], $validator);
+
+  $this->assertSame($backend, $backend->beforeSave());
+  $this->assertTrue($backend->parentCalled);
+  $this->assertSame(self::LIVE_KEY, $backend->getValue());
+ }
+
+ public function test_masked_access_key_checks_the_saved_key_again(): void
+ {
+  $validator = $this->createMock(PosLinkValidator::class);
+  $validator->expects($this->once())->method('validate')->with(self::TEST_KEY, 'default', 0);
+  $path = 'general/mobipaid_settings/access_key';
+  $saved = [$path => (new FakeEncryptor())->encrypt(self::TEST_KEY)];
+
+  $backend = $this->accessKey(['value' => '******', 'path' => $path], $validator, $saved);
+
+  $this->assertSame($backend, $backend->beforeSave());
+  $this->assertSame('******', $backend->getValue());
+ }
+
+ public function test_empty_access_key_is_saved_without_calling_mobipaid(): void
+ {
+  $validator = $this->createMock(PosLinkValidator::class);
+  $validator->expects($this->never())->method('validate');
+
+  $backend = $this->accessKey(['value' => ''], $validator);
+
+  $this->assertSame($backend, $backend->beforeSave());
+  $this->assertTrue($backend->parentCalled);
+ }
+
+ public function test_malformed_or_refused_access_key_is_not_saved(): void
+ {
+  $validator = $this->createMock(PosLinkValidator::class);
+  $validator->expects($this->never())->method('validate');
+  $backend = $this->accessKey(['value' => 'bad key <script>'], $validator);
   try {
    $backend->beforeSave();
    $this->fail('Invalid key was accepted.');
   } catch (ValidatorException $e) {
    $this->assertStringContainsString('access key is not valid', $e->getMessage());
    $this->assertFalse($backend->parentCalled);
+  }
+
+  $refusing = $this->createStub(PosLinkValidator::class);
+  $refusing->method('validate')->willThrowException(new ValidatorException(__('Mobipaid rejected the access key: %1', 'suspended')));
+  $backend = $this->accessKey(['value' => self::LIVE_KEY], $refusing);
+  try {
+   $backend->beforeSave();
+   $this->fail('Refused key was accepted.');
+  } catch (ValidatorException $e) {
+   $this->assertSame('Mobipaid rejected the access key: suspended', $e->getMessage());
+   $this->assertFalse($backend->parentCalled, 'Nothing is encrypted or saved.');
   }
  }
 

@@ -143,6 +143,13 @@ namespace Magento\Framework {
  }
 }
 
+namespace Magento\Framework\Notification {
+ interface NotifierInterface
+ {
+  public function addMajor($title, $description, $url = '', $isInternal = true);
+ }
+}
+
 namespace Magento\Framework\Exception {
 
  use Magento\Framework\Phrase;
@@ -574,6 +581,8 @@ namespace Magento\Framework\DB {
   public array $objects = [];
   public bool $saved = false;
 
+  public function __construct(private ?\Closure $onSave = null, private ?\Throwable $saveError = null) {}
+
   public function addObject($object, $alias = '')
   {
    $this->objects[] = $object;
@@ -582,6 +591,12 @@ namespace Magento\Framework\DB {
 
   public function save()
   {
+   if (null !== $this->saveError) {
+    throw $this->saveError;
+   }
+   if (null !== $this->onSave) {
+    ($this->onSave)();
+   }
    $this->saved = true;
    return $this;
   }
@@ -590,10 +605,12 @@ namespace Magento\Framework\DB {
  class TransactionFactory
  {
   public array $created = [];
+  public ?\Closure $onSave = null;
+  public ?\Throwable $saveError = null;
 
   public function create(array $data = [])
   {
-   return $this->created[] = new Transaction();
+   return $this->created[] = new Transaction($this->onSave, $this->saveError);
   }
  }
 }
@@ -731,6 +748,11 @@ namespace Magento\Backend\Block {
   {
    parent::__construct($data);
   }
+
+  public function getUrl($route = '', $params = [])
+  {
+   return 'https://shop.example/admin/' . $route . '?' . http_build_query($params);
+  }
  }
 }
 
@@ -774,10 +796,39 @@ namespace Magento\Config\Block\System\Config\Form {
  }
 }
 
+namespace Magento\Framework\App\Cache {
+ interface TypeListInterface {}
+}
+
 namespace Magento\Config\Model\Config\Backend {
  class Encrypted extends \Magento\Framework\DataObject
  {
   public bool $parentCalled = false;
+
+  protected $_config;
+
+  protected $_encryptor;
+
+  public function __construct(
+   \Magento\Framework\Model\Context $context,
+   \Magento\Framework\Registry $registry,
+   \Magento\Framework\App\Config\ScopeConfigInterface $config,
+   \Magento\Framework\App\Cache\TypeListInterface $cacheTypeList,
+   \Magento\Framework\Encryption\EncryptorInterface $encryptor,
+   ?\Magento\Framework\Model\ResourceModel\AbstractResource $resource = null,
+   ?\Magento\Framework\Data\Collection\AbstractDb $resourceCollection = null,
+   array $data = []
+  ) {
+   $this->_config = $config;
+   $this->_encryptor = $encryptor;
+   parent::__construct($data);
+  }
+
+  /** Same lookup as Magento's Value::getOldValue(). */
+  public function getOldValue()
+  {
+   return (string)$this->_config->getValue($this->getPath(), $this->getScope() ?: 'default', $this->getScopeCode());
+  }
 
   public function beforeSave()
   {
@@ -878,7 +929,7 @@ namespace Magento\Payment\Model\Method {
    return $this->_canRefundInvoicePartial;
   }
 
-  public function isAvailable($quote = null)
+  public function isAvailable(?\Magento\Quote\Api\Data\CartInterface $quote = null)
   {
    return true;
   }
@@ -897,6 +948,13 @@ namespace Magento\Payment\Helper {
    }
    return $this->methods[$code];
   }
+ }
+}
+
+namespace Magento\Quote\Api\Data {
+ interface CartInterface
+ {
+  public function getStoreId();
  }
 }
 
@@ -961,6 +1019,11 @@ namespace Magento\Sales\Model {
    return self::STATE_CANCELED === $this->getState();
   }
 
+  public function getInvoiceCollection()
+  {
+   return $this->getData('invoices') ?? [];
+  }
+
   public function hasInvoices()
   {
    return (bool)$this->getData('has_invoices');
@@ -1013,6 +1076,11 @@ namespace Magento\Sales\Model\Order {
  {
   public const CAPTURE_ONLINE = 'online';
   public bool $registered = false;
+
+  public function canRefund()
+  {
+   return $this->getData('can_refund') ?? true;
+  }
 
   public function register()
   {
@@ -1088,5 +1156,7 @@ namespace Magento\Store\Model {
  interface StoreManagerInterface
  {
   public function getStore($storeId = null);
+
+  public function getStores($withDefault = false, $codeKey = false);
  }
 }

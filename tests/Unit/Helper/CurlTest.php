@@ -43,6 +43,44 @@ final class CurlTest extends TestCase
   $this->assertStringNotContainsString('abcdefgh1234', $this->logLines());
  }
 
+ public function test_request_returns_status_and_decoded_body(): void
+ {
+  $curl = $this->client(static fn() => [403, '{"message":"Your account has been suspended"}']);
+
+  $this->assertSame(
+   ['status' => 403, 'body' => ['message' => 'Your account has been suspended']],
+   $curl->request('https://test.mobipaid.io/v2/pos', [], self::TEST_KEY)
+  );
+
+  $curl = $this->client(static fn() => [200, 'not json']);
+  $this->assertSame(['status' => 200, 'body' => []], $curl->request('https://test.mobipaid.io/v2/pos', [], self::TEST_KEY));
+ }
+
+ public function test_request_reports_status_zero_when_blocked_or_unanswered(): void
+ {
+  $curl = $this->client(static function () {
+   throw new \Exception('Connection refused');
+  });
+
+  $this->assertSame(['status' => 0, 'body' => []], $curl->request('https://evil.example/v2/pos', [], self::TEST_KEY));
+  $this->assertSame(['status' => 0, 'body' => []], $curl->request('https://test.mobipaid.io/v2/pos', [], self::TEST_KEY, 'DELETE'));
+  $this->assertSame(['status' => 0, 'body' => []], $curl->request('https://test.mobipaid.io/v2/pos', [], 'bad key'));
+  $this->assertSame(['status' => 0, 'body' => []], $curl->request('https://test.mobipaid.io/v2/pos', [], self::TEST_KEY, 'PUT'));
+  $this->assertCount(1, $this->http->clients, 'Only the valid PUT reached the network, once.');
+ }
+
+ public function test_put_sends_json_once_with_custom_request_method(): void
+ {
+  $curl = $this->client(static fn() => [200, '{"result":"success"}']);
+
+  $this->assertSame(['result' => 'success'], $curl->sendRequest('https://test.mobipaid.io/v2/pos', ['currency' => ['ZAR']], self::TEST_KEY, 'put'));
+
+  $client = $this->http->clients[0];
+  $this->assertSame([['POST', 'https://test.mobipaid.io/v2/pos', '{"currency":["ZAR"]}']], $client->calls);
+  $this->assertSame('PUT', $client->options[CURLOPT_CUSTOMREQUEST]);
+  $this->assertFalse($client->options[CURLOPT_FOLLOWLOCATION]);
+ }
+
  public function test_post_is_never_retried(): void
  {
   $curl = $this->client(static fn() => [503, '']);
