@@ -7,8 +7,12 @@ namespace Mobipaid\Mobipaid\Test\Unit;
 use Magento\Backend\Block\Template\Context as BlockContext;
 use Magento\Framework\Escaper;
 use Magento\Framework\Registry;
+use Magento\Framework\DataObject;
 use Magento\Framework\View\Element\Template;
+use Magento\Sales\Model\Order;
+use Magento\Sales\Model\Order\Invoice;
 use Magento\Sales\Helper\Admin;
+use Mobipaid\Mobipaid\Block\Adminhtml\Order\Creditmemo\OfflineRefundNotice;
 use Mobipaid\Mobipaid\Block\Adminhtml\Order\View\Info;
 use Mobipaid\Mobipaid\Block\Adminhtml\System\Config\Config;
 use Mobipaid\Mobipaid\Test\TestCase;
@@ -42,6 +46,67 @@ final class TemplateTest extends TestCase
   $this->assertStringContainsString('Order Status :', $html);
   $this->assertStringNotContainsString('secret', $html);
   $this->assertSame(2, substr_count($html, 'additional-information-item'));
+ }
+
+ /** The credit memo notice for an order; $invoice is the invoice the memo was opened from. */
+ private function notice(?Order $order, ?Invoice $invoice = null): string
+ {
+  $registry = new Registry();
+  if (null !== $order) {
+   $registry->register('current_creditmemo', new DataObject(['order' => $order, 'invoice' => $invoice]));
+  }
+
+  return self::render('adminhtml/templates/order/creditmemo/offline_refund_notice.phtml', new OfflineRefundNotice(new BlockContext(), $registry, new Admin()));
+ }
+
+ public function test_offline_refund_notice_links_to_the_online_refund(): void
+ {
+  $paid = ['mobipaid_payment_id' => 'PAY-1'];
+  $invoices = [
+   new Invoice(['id' => 3, 'transaction_id' => null]),
+   new Invoice(['id' => 4, 'transaction_id' => 'TRX-0', 'can_refund' => false]),
+   new Invoice(['id' => 5, 'transaction_id' => 'TRX-1']),
+  ];
+
+  $html = $this->notice($this->order(['invoices' => $invoices], $paid));
+  $this->assertStringContainsString('Refund Offline only records the refund in Magento. It does not return money to the customer.', $html);
+  $this->assertStringContainsString('href="https://shop.example/admin/sales/order_creditmemo/start?order_id=1&amp;invoice_id=5"', $html);
+
+  $html = $this->notice($this->order([], $paid), new Invoice(['id' => 3]));
+  $this->assertStringContainsString('Refund Offline only records', $html);
+  $this->assertStringNotContainsString('<a ', $html);
+ }
+
+ public function test_offline_refund_notice_is_hidden_when_it_does_not_apply(): void
+ {
+  $paid = ['mobipaid_payment_id' => 'PAY-1'];
+
+  $this->assertSame('', trim($this->notice($this->order([], $paid), new Invoice(['id' => 5, 'transaction_id' => 'TRX-1']))), 'Online refund is available.');
+  $this->assertSame('', trim($this->notice($this->order())), 'No Mobipaid payment.');
+  $this->assertSame('', trim($this->notice($this->order([], $paid, 'checkmo'))), 'Other payment method.');
+  $this->assertSame('', trim($this->notice(null)), 'No credit memo.');
+ }
+
+ public function test_offline_refund_notice_is_on_the_page_and_its_update_qty_reload(): void
+ {
+  foreach (['sales_order_creditmemo_new', 'sales_order_creditmemo_updateqty'] as $handle) {
+   $layout = simplexml_load_file(MOBIPAID_MODULE_DIR . '/view/adminhtml/layout/' . $handle . '.xml');
+   $block = $layout->xpath('//referenceContainer[@name="submit_before"]/block')[0];
+   $this->assertSame(OfflineRefundNotice::class, (string)$block['class']);
+   $this->assertSame('Mobipaid_Mobipaid::order/creditmemo/offline_refund_notice.phtml', (string)$block['template']);
+  }
+ }
+
+ public function test_translation_files_have_the_same_strings(): void
+ {
+  $files = glob(MOBIPAID_MODULE_DIR . '/i18n/*.csv');
+  $keys = static fn(string $file): array => array_map(static fn(string $line): string => str_getcsv($line, ',', '"', '')[0], file($file, FILE_IGNORE_NEW_LINES));
+  $expected = $keys(MOBIPAID_MODULE_DIR . '/i18n/en_US.csv');
+
+  $this->assertContains('Mobipaid could not refund this payment: %1', $expected);
+  foreach ($files as $file) {
+   $this->assertSame($expected, $keys($file), basename($file));
+  }
  }
 
  public function test_refund_steps_are_escaped(): void

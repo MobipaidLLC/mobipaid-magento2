@@ -559,16 +559,23 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   $order = $payment->getOrder();
   $paymentId = (string)$payment->getAdditionalInformation('mobipaid_payment_id');
   $settings = $this->getMobipaidSettings();
+  $orderRef = 'order #' . $order->getIncrementId();
 
-  if (!Security::isValidPaymentId($paymentId) || !Security::isValidAccessKey($settings['access_key'])) {
-   $this->mobipaidLogger->error('Mobipaid refund blocked for order #' . $order->getIncrementId()
-    . ': missing payment ID or access key');
-   throw new LocalizedException(__('Failed to do refund'));
+  if (!Security::isValidPaymentId($paymentId)) {
+   $this->mobipaidLogger->error('Mobipaid refund blocked for ' . $orderRef . ': missing payment ID');
+   throw new LocalizedException(__('No successful Mobipaid payment was found to refund for this order.'));
+  }
+
+  if (!Security::isValidAccessKey($settings['access_key'])) {
+   $this->mobipaidLogger->error('Mobipaid refund blocked for ' . $orderRef . ': access key is missing or malformed');
+   throw new LocalizedException(
+    __('The Mobipaid access key is not valid. Copy it again from the Mobipaid developer portal.')
+   );
   }
 
   $refundAmount = $this->getRefundAmount($payment, (float)$amount);
   if ($refundAmount <= 0) {
-   throw new LocalizedException(__('Failed to do refund'));
+   throw new LocalizedException(__('There is no amount left to refund for this Mobipaid payment.'));
   }
 
   $this->helperCore->accessKey = $settings['access_key'];
@@ -578,9 +585,13 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   ]);
 
   if (!is_array($response) || 'refund' !== ($response['status'] ?? null)) {
-   $message = is_array($response) ? Security::plainText($response['message'] ?? '') : '';
-   $this->mobipaidLogger->error('Mobipaid refund failed for order #' . $order->getIncrementId() . ': ' . $message);
-   throw new LocalizedException(__('Failed to do refund'));
+   $message = Security::apiMessage($response);
+   if ('' === $message) {
+    $message = __('Unknown error from Mobipaid. Please try again or contact Mobipaid support.');
+   }
+
+   $this->mobipaidLogger->error('Mobipaid refund failed for ' . $orderRef . ': ' . $message);
+   throw new LocalizedException(__('Mobipaid could not refund this payment: %1', $message));
   }
 
   $refunded = (float)$payment->getAdditionalInformation('mobipaid_refunded_amount') + $refundAmount;
@@ -593,7 +604,7 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   $payment->setIsTransactionClosed(1);
   $order->addStatusHistoryComment((string)__('Mobipaid refund successful: %1', $refundAmount));
 
-  $this->mobipaidLogger->info('Mobipaid refund successful for order #' . $order->getIncrementId());
+  $this->mobipaidLogger->info('Mobipaid refund successful for ' . $orderRef);
 
   return $this;
  }

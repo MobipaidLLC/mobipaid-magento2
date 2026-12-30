@@ -177,7 +177,7 @@ final class PaymentMethodTest extends TestCase
    $method->refund($payment, 5);
    $this->fail('Nothing is left to refund.');
   } catch (LocalizedException $e) {
-   $this->assertSame('Failed to do refund', $e->getMessage());
+   $this->assertSame('There is no amount left to refund for this Mobipaid payment.', $e->getMessage());
   }
   $this->assertCount(1, $this->http->clients);
  }
@@ -196,21 +196,26 @@ final class PaymentMethodTest extends TestCase
 
  public function test_refund_failures_throw(): void
  {
+  $unknown = 'Mobipaid could not refund this payment: Unknown error from Mobipaid. Please try again or contact Mobipaid support.';
+  $paid = ['mobipaid_payment_id' => 'PAY-1'];
   $cases = [
-   'declined' => [static fn() => [400, '{"result":"failed","message":"<b>Too late</b>"}'], ['mobipaid_payment_id' => 'PAY-1'], [], 'Too late'],
-   'network' => [static fn() => [500, ''], ['mobipaid_payment_id' => 'PAY-1'], [], 'refund failed for order'],
-   'no payment id' => [static fn() => [200, '{}'], [], [], 'missing payment ID or access key'],
-   'no key' => [static fn() => [200, '{}'], ['mobipaid_payment_id' => 'PAY-1'], ['general/mobipaid_settings/access_key' => null], 'missing payment ID or access key'],
+   'declined' => [static fn() => [400, '{"result":"failed","message":"<b>Too late</b>"}'], $paid, [], 'Mobipaid could not refund this payment: Too late', 'refund failed for order #000000001: Too late'],
+   'error_message' => [static fn() => [400, '{"error_message":"Not settled"}'], $paid, [], 'Mobipaid could not refund this payment: Not settled', 'Not settled'],
+   'network' => [static fn() => [500, ''], $paid, [], $unknown, 'Mobipaid API returned HTTP 500'],
+   'no payment id' => [static fn() => [200, '{}'], [], [], 'No successful Mobipaid payment was found to refund for this order.', 'missing payment ID'],
+   'no key' => [static fn() => [200, '{}'], $paid, ['general/mobipaid_settings/access_key' => null], 'The Mobipaid access key is not valid. Copy it again from the Mobipaid developer portal.', 'access key is missing or malformed'],
   ];
 
-  foreach ($cases as $name => [$responder, $info, $config, $log]) {
+  foreach ($cases as $name => [$responder, $info, $config, $message, $log]) {
    $method = $this->method($config, $this->core($responder));
+   $payment = $this->order([], $info)->getPayment();
    try {
-    $method->refund($this->order([], $info)->getPayment(), 10);
+    $method->refund($payment, 10);
     $this->fail($name);
    } catch (LocalizedException $e) {
-    $this->assertSame('Failed to do refund', $e->getMessage(), $name);
+    $this->assertSame($message, $e->getMessage(), $name);
    }
+   $this->assertNull($payment->getAdditionalInformation('mobipaid_refunded_amount'), $name);
    $this->assertStringContainsString($log, $this->logLines(), $name);
   }
  }
