@@ -1,5 +1,5 @@
 /**
- * Tests for the admin scripts: config-logos.js and disabled_credit_memo_adjustment.js.
+ * Tests for the admin scripts: config-logos.js.
  *
  * Run: npm run test:js
  */
@@ -59,31 +59,4 @@ test("config-logos ignores unsafe method names and missing config", () => {
  addLogos({});
 
  assert.equal(heading.children.length, 0);
-});
-
-test("credit memo adjustment fields are locked on load and after ajax", () => {
- const fields = {
-  adjustment_positive: { disabled: false },
-  shipping_amount: { disabled: false },
- };
-
- const doc = element();
- global.document = { getElementById: (id) => fields[id] || null };
- const $ = fakeJquery();
- const $doc = (target) => (target === global.document ? $(doc) : $(target));
-
- const { deps } = load("adminhtml/web/js/disabled_credit_memo_adjustment.js", {
-  jquery: $doc,
-  "domReady!": undefined,
- });
-
- assert.deepEqual(deps, ["jquery", "domReady!"]);
- assert.equal(fields.adjustment_positive.disabled, true);
- assert.equal(fields.shipping_amount.disabled, true);
-
- fields.adjustment_positive.disabled = false;
- doc.handlers.ajaxComplete();
- assert.equal(fields.adjustment_positive.disabled, true);
-
- delete global.document;
 });

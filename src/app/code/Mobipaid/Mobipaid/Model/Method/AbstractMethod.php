@@ -24,6 +24,7 @@ use Magento\Payment\Helper\Data as PaymentHelper;
 use Magento\Payment\Model\InfoInterface;
 use Magento\Payment\Model\Method\AbstractMethod as PaymentAbstractMethod;
 use Magento\Payment\Model\Method\Logger as PaymentLogger;
+use Magento\Quote\Api\Data\CartInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment;
 use Magento\Store\Model\ScopeInterface;
@@ -124,11 +125,11 @@ abstract class AbstractMethod extends PaymentAbstractMethod
  protected $_canRefund = true;
 
  /**
-  * Partial refunds per invoice are disabled; credit memo adjustments are locked.
+  * Partial refunds are allowed: Mobipaid refunds any amount up to what was paid.
   *
   * @var bool
   */
- protected $_canRefundInvoicePartial = false;
+ protected $_canRefundInvoicePartial = true;
 
  /**
   * Payment method code.
@@ -433,14 +434,44 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   */
  public function getMobipaidGeneralSettings()
  {
-  $encryptedKey = (string)$this->getGeneralConfig('access_key');
-
   return [
    'payment_method_title' => $this->getGeneralConfig('payment_method_title'),
    'payment_method_description' => $this->getGeneralConfig('payment_method_description'),
    'mobipaid_log' => $this->getGeneralConfig('mobipaid_log'),
-   'access_key' => '' === $encryptedKey ? '' : trim((string)$this->encryptorInterface->decrypt($encryptedKey)),
+   'access_key' => $this->getAccessKey(),
   ];
+ }
+
+ /**
+  * Tell whether Mobipaid can be offered at checkout.
+  *
+  * Magento's own checks must pass and the store needs a well-formed access key,
+  * so customers never pick a method that can only fail.
+  *
+  * @param CartInterface|null $quote Quote being checked out.
+  * @return bool True when the method is available.
+  */
+ public function isAvailable(?CartInterface $quote = null)
+ {
+  $storeId = $quote ? $quote->getStoreId() : null;
+
+  return parent::isAvailable($quote) && Security::isValidAccessKey($this->getAccessKey($storeId));
+ }
+
+ /**
+  * Get the decrypted access key for a store.
+  *
+  * Reads the encrypted setting of the given store (the current one when null)
+  * and trims it; an unset key gives an empty string.
+  *
+  * @param int|string|null $storeId Store ID.
+  * @return string Access key, or an empty string.
+  */
+ private function getAccessKey($storeId = null): string
+ {
+  $encryptedKey = (string)$this->getGeneralConfig('access_key', $storeId);
+
+  return '' === $encryptedKey ? '' : trim((string)$this->encryptorInterface->decrypt($encryptedKey));
  }
 
  /**
@@ -528,16 +559,23 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   $order = $payment->getOrder();
   $paymentId = (string)$payment->getAdditionalInformation('mobipaid_payment_id');
   $settings = $this->getMobipaidSettings();
+  $orderRef = 'order #' . $order->getIncrementId();
 
-  if (!Security::isValidPaymentId($paymentId) || !Security::isValidAccessKey($settings['access_key'])) {
-   $this->mobipaidLogger->error('Mobipaid refund blocked for order #' . $order->getIncrementId()
-    . ': missing payment ID or access key');
-   throw new LocalizedException(__('Failed to do refund'));
+  if (!Security::isValidPaymentId($paymentId)) {
+   $this->mobipaidLogger->error('Mobipaid refund blocked for ' . $orderRef . ': missing payment ID');
+   throw new LocalizedException(__('No successful Mobipaid payment was found to refund for this order.'));
+  }
+
+  if (!Security::isValidAccessKey($settings['access_key'])) {
+   $this->mobipaidLogger->error('Mobipaid refund blocked for ' . $orderRef . ': access key is missing or malformed');
+   throw new LocalizedException(
+    __('The Mobipaid access key is not valid. Copy it again from the Mobipaid developer portal.')
+   );
   }
 
   $refundAmount = $this->getRefundAmount($payment, (float)$amount);
   if ($refundAmount <= 0) {
-   throw new LocalizedException(__('Failed to do refund'));
+   throw new LocalizedException(__('There is no amount left to refund for this Mobipaid payment.'));
   }
 
   $this->helperCore->accessKey = $settings['access_key'];
@@ -547,9 +585,13 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   ]);
 
   if (!is_array($response) || 'refund' !== ($response['status'] ?? null)) {
-   $message = is_array($response) ? Security::plainText($response['message'] ?? '') : '';
-   $this->mobipaidLogger->error('Mobipaid refund failed for order #' . $order->getIncrementId() . ': ' . $message);
-   throw new LocalizedException(__('Failed to do refund'));
+   $message = Security::apiMessage($response);
+   if ('' === $message) {
+    $message = __('Unknown error from Mobipaid. Please try again or contact Mobipaid support.');
+   }
+
+   $this->mobipaidLogger->error('Mobipaid refund failed for ' . $orderRef . ': ' . $message);
+   throw new LocalizedException(__('Mobipaid could not refund this payment: %1', $message));
   }
 
   $refunded = (float)$payment->getAdditionalInformation('mobipaid_refunded_amount') + $refundAmount;
@@ -562,7 +604,7 @@ abstract class AbstractMethod extends PaymentAbstractMethod
   $payment->setIsTransactionClosed(1);
   $order->addStatusHistoryComment((string)__('Mobipaid refund successful: %1', $refundAmount));
 
-  $this->mobipaidLogger->info('Mobipaid refund successful for order #' . $order->getIncrementId());
+  $this->mobipaidLogger->info('Mobipaid refund successful for ' . $orderRef);
 
   return $this;
  }

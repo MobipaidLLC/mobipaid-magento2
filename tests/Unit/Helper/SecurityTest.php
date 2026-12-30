@@ -153,6 +153,7 @@ final class SecurityTest extends TestCase
    'accessKey' => 'y',
    'email' => 'a@b.c',
    'customer' => ['phone_number' => '123', 'name' => 'Ann'],
+   'billing' => ['firstname' => 'Ann', 'last_name' => 'Lee', 'billing_address' => 'Main St 1', 'fax' => '021', 'city' => 'Durban'],
    'cvv' => '123',
    'amount' => 10.5,
    'mp_token' => 'abc',
@@ -167,6 +168,7 @@ final class SecurityTest extends TestCase
    'accessKey' => Security::REDACTED,
    'email' => Security::REDACTED,
    'customer' => ['phone_number' => Security::REDACTED, 'name' => 'Ann'],
+   'billing' => ['firstname' => Security::REDACTED, 'last_name' => Security::REDACTED, 'billing_address' => Security::REDACTED, 'fax' => Security::REDACTED, 'city' => 'Durban'],
    'cvv' => Security::REDACTED,
    'amount' => 10.5,
    'mp_token' => Security::REDACTED,
@@ -174,6 +176,14 @@ final class SecurityTest extends TestCase
    'expiry' => Security::REDACTED,
    7 => 'kept',
   ], Security::redact($data));
+ }
+
+ public function test_api_message_reads_either_field_as_plain_text(): void
+ {
+  $this->assertSame('Too late', Security::apiMessage(['message' => ' <b>Too late</b> ', 'error_message' => 'x']));
+  $this->assertSame('Refused', Security::apiMessage(['message' => '', 'error_message' => 'Refused']));
+  $this->assertSame('', Security::apiMessage(['message' => ['x']]));
+  $this->assertSame('', Security::apiMessage(false));
  }
 
  public function test_redact_decodes_json_and_objects(): void

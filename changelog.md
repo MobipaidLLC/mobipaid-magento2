@@ -1,3 +1,16 @@
+## 1.1.1 - 16 Dec 2026 - shop version compatible Magento 2.4.6 - 2.4.9
+
+- record payments that arrive after an order was cancelled and notify the admin instead of failing
+- hide Mobipaid at checkout until a valid access key is saved
+- allow partial refunds from the credit memo
+- show a clear message when the order currency is not supported
+- check the access key and add missing store currencies to the POS link before saving
+- fix paid orders missing their payment status and emails when the order update failed and mobipaid sent the webhook again
+- fix the return page overwriting a payment result that arrived at the same moment
+- show why a refund failed in the credit memo
+- warn on the credit memo page that refund offline does not return money, with a link to refund through mobipaid
+- redact names, addresses and fax numbers from logs
+
 ## 1.1.0 - 15 Dec 2026 - shop version compatible Magento 2.4.6 - 2.4.9
 
 - update compatibility with magento 2.4.9 and php 8.5 (minimum magento 2.4.6, php 8.1)

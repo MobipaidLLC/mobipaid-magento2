@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * Copyright © Mobipaid. All rights reserved.
+ * See LICENSE.txt for license details.
+ */
+
+/** @var \Mobipaid\Mobipaid\Block\Adminhtml\Order\Creditmemo\OfflineRefundNotice $block */
+/** @var \Magento\Framework\Escaper $escaper */
+
+if (!$block->canShow()) {
+ return;
+}
+
+$mobipaidRefundUrl = $block->getOnlineRefundUrl();
+?>
+
+<div class="message message-warning warning">
+ <?= $escaper->escapeHtml(
+  __('Refund Offline only records the refund in Magento. It does not return money to the customer.')
+ ) ?>
+ <?php if ('' !== $mobipaidRefundUrl): ?>
+  <a href="<?= $escaper->escapeUrl($mobipaidRefundUrl) ?>"><?= $escaper->escapeHtml(__('Refund through Mobipaid')) ?></a>
+ <?php endif; ?>
+</div>

@@ -28,7 +28,7 @@ The **Mobipaid for Magento 2** module lets merchants accept card-not-present pay
 
 - **Hosted Checkout**: Redirects customers to a Mobipaid payment link per order.
 - **Auto Invoicing**: Paid orders are invoiced, failed payments cancel the order.
-- **Refunds**: Full refunds right from the Magento credit memo page via the API.
+- **Refunds**: Full and partial refunds from the invoice's credit memo page via the API.
 - **Signed Webhooks**: HMAC-SHA256 tokens, amount checks and idempotent updates.
 - **Translations**: Ready out of the box with translations for over 40 languages.
 - **Sandbox & Live**: Test and live modes driven by your Mobipaid API access key.
