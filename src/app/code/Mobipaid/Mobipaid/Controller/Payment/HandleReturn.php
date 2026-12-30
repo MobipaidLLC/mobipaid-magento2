@@ -10,8 +10,6 @@ declare(strict_types=1);
 namespace Mobipaid\Mobipaid\Controller\Payment;
 
 use Magento\Framework\Controller\Result\Redirect;
-use Magento\Payment\Model\InfoInterface;
-use Mobipaid\Mobipaid\Helper\Security;
 use Mobipaid\Mobipaid\Model\Method\AbstractMethod;
 use Mobipaid\Mobipaid\Model\PaymentProcessor;
 
@@ -28,8 +26,8 @@ class HandleReturn extends Index
  /**
   * Show the success page, or the cart for a cancelled payment.
   *
-  * Only the customer's own order is shown; a late webhook leaves
-  * the order pending and the customer gets a notice.
+  * Only the customer's own order is shown, and it is never saved here: that
+  * could overwrite a webhook handled at the same moment.
   *
   * @return Redirect Redirect result.
   */
@@ -51,8 +49,6 @@ class HandleReturn extends Index
 
   if (AbstractMethod::PAYMENT_ACCEPTED !== $status) {
    $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': waiting for the webhook');
-   $this->markPending($payment);
-   $this->orderRepository->save($order);
    $this->messageManager->addWarningMessage(
     __('Your order on') . ' ' . $payment->getMethodInstance()->getShopName() . ' ' . __('is in the process.')
      . ' ' . __('Please back again after a minutes and check your order history')
@@ -62,26 +58,5 @@ class HandleReturn extends Index
   $this->deactivateQuote($order);
 
   return $this->redirectToPath('checkout/onepage/success');
- }
-
- /**
-  * Mark a payment as waiting for its webhook.
-  *
-  * The transaction ID from the return URL is saved only when it
-  * is well formed, and a status set by the webhook is never changed.
-  *
-  * @param InfoInterface $payment Order payment.
-  * @return void
-  */
- private function markPending(InfoInterface $payment): void
- {
-  if (null === $payment->getAdditionalInformation('mobipaid_status')) {
-   $payment->setAdditionalInformation('mobipaid_status', AbstractMethod::PENDING);
-  }
-
-  $transactionId = $this->getRequest()->getParam('transaction_id');
-  if (Security::isValidPaymentId($transactionId)) {
-   $payment->setAdditionalInformation('mobipaid_transaction_id', $transactionId);
-  }
  }
 }

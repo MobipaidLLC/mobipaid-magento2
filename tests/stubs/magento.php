@@ -581,6 +581,8 @@ namespace Magento\Framework\DB {
   public array $objects = [];
   public bool $saved = false;
 
+  public function __construct(private ?\Closure $onSave = null, private ?\Throwable $saveError = null) {}
+
   public function addObject($object, $alias = '')
   {
    $this->objects[] = $object;
@@ -589,6 +591,12 @@ namespace Magento\Framework\DB {
 
   public function save()
   {
+   if (null !== $this->saveError) {
+    throw $this->saveError;
+   }
+   if (null !== $this->onSave) {
+    ($this->onSave)();
+   }
    $this->saved = true;
    return $this;
   }
@@ -597,10 +605,12 @@ namespace Magento\Framework\DB {
  class TransactionFactory
  {
   public array $created = [];
+  public ?\Closure $onSave = null;
+  public ?\Throwable $saveError = null;
 
   public function create(array $data = [])
   {
-   return $this->created[] = new Transaction();
+   return $this->created[] = new Transaction($this->onSave, $this->saveError);
   }
  }
 }
@@ -737,6 +747,11 @@ namespace Magento\Backend\Block {
   public function __construct(Template\Context $context, array $data = [])
   {
    parent::__construct($data);
+  }
+
+  public function getUrl($route = '', $params = [])
+  {
+   return 'https://shop.example/admin/' . $route . '?' . http_build_query($params);
   }
  }
 }
@@ -1004,6 +1019,11 @@ namespace Magento\Sales\Model {
    return self::STATE_CANCELED === $this->getState();
   }
 
+  public function getInvoiceCollection()
+  {
+   return $this->getData('invoices') ?? [];
+  }
+
   public function hasInvoices()
   {
    return (bool)$this->getData('has_invoices');
@@ -1056,6 +1076,11 @@ namespace Magento\Sales\Model\Order {
  {
   public const CAPTURE_ONLINE = 'online';
   public bool $registered = false;
+
+  public function canRefund()
+  {
+   return $this->getData('can_refund') ?? true;
+  }
 
   public function register()
   {

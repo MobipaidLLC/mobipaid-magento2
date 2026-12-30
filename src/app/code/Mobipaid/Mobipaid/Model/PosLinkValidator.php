@@ -159,7 +159,7 @@ class PosLinkValidator
    return;
   }
 
-  $message = $this->apiMessage($result);
+  $message = Security::apiMessage($result['body']);
   throw new ValidatorException(
    '' === $message ? $askMerchant : __('Mobipaid could not add %1 to your POS link: %2', $list, $message)
   );
@@ -177,31 +177,10 @@ class PosLinkValidator
  private function keyError(array $result): Phrase
  {
   // Status 0: the request never completed (network error), so the key was not checked.
-  $message = 0 === $result['status'] ? '' : $this->apiMessage($result);
+  $message = 0 === $result['status'] ? '' : Security::apiMessage($result['body']);
 
   return '' === $message
    ? __('The access key could not be checked with Mobipaid. Please try again later or contact Mobipaid support.')
    : __('Mobipaid rejected the access key: %1', $message);
- }
-
- /**
-  * Read the error message from a Mobipaid API response as plain text.
-  *
-  * The API uses "message" or "error_message"; tags and control
-  * characters are removed before it is shown in the admin.
-  *
-  * @param array $result Status and decoded body.
-  * @return string Plain text message, empty when there is none.
-  */
- private function apiMessage(array $result): string
- {
-  foreach (['message', 'error_message'] as $field) {
-   $message = trim(Security::plainText($result['body'][$field] ?? ''));
-   if ('' !== $message) {
-    return $message;
-   }
-  }
-
-  return '';
  }
 }

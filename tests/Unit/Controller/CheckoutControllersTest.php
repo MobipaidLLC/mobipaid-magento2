@@ -225,30 +225,17 @@ final class CheckoutControllersTest extends TestCase
   $this->assertSame([], $this->env['messages']->warnings);
  }
 
- public function test_return_before_the_webhook_marks_the_payment_pending(): void
+ public function test_return_before_the_webhook_shows_a_notice_and_never_changes_the_order(): void
  {
   $order = $this->order();
   $order->getPayment()->setMethodInstance($this->method());
 
   $redirect = $this->controller(HandleReturn::class, ['orderId' => '000000001', 'transaction_id' => 'TRX-9'], $order)->execute();
 
-  $payment = $order->getPayment();
   $this->assertSame('checkout/onepage/success', $redirect->path);
-  $this->assertSame('pending', $payment->getAdditionalInformation('mobipaid_status'));
-  $this->assertSame('TRX-9', $payment->getAdditionalInformation('mobipaid_transaction_id'));
-  $this->assertSame([$order], $this->env['orders']->saved);
+  $this->assertSame([], $order->getPayment()->getAdditionalInformation(), 'Only the signed webhook sets payment data.');
+  $this->assertSame([], $this->env['orders']->saved, 'Saving here could overwrite a webhook handled at the same time.');
   $this->assertSame(['Your order on Demo Shop is in the process. Please back again after a minutes and check your order history'], $this->env['messages']->warnings);
- }
-
- public function test_return_keeps_a_status_set_by_the_webhook_and_ignores_bad_transaction_ids(): void
- {
-  $order = $this->order([], ['mobipaid_status' => 'pending']);
-  $order->getPayment()->setMethodInstance($this->method());
-
-  $this->controller(HandleReturn::class, ['orderId' => '000000001', 'transaction_id' => '"><script>'], $order)->execute();
-
-  $this->assertSame('pending', $order->getPayment()->getAdditionalInformation('mobipaid_status'));
-  $this->assertNull($order->getPayment()->getAdditionalInformation('mobipaid_transaction_id'));
  }
 
  public function test_return_for_a_cancelled_payment_goes_to_the_cart(): void

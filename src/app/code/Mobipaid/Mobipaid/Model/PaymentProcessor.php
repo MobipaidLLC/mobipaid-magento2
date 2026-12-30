@@ -272,8 +272,8 @@ class PaymentProcessor
  /**
   * Apply a successful payment result.
   *
-  * The invoice is created first and the payment marked as accepted after,
-  * so a failed save is retried by Mobipaid instead of being skipped.
+  * The invoice, order, payment status and comment are saved in one transaction,
+  * so after a failed save nothing is stored and Mobipaid's retry starts over.
   *
   * @param Order $order Order.
   * @param array $result Normalised result.
@@ -293,14 +293,17 @@ class PaymentProcessor
   }
 
   try {
-   $invoice = $this->createInvoice($order);
+   $invoice = $this->registerInvoice($order);
    $payment->setAdditionalInformation('mobipaid_status', AbstractMethod::PAYMENT_ACCEPTED);
    $payment->setAdditionalInformation('is_payment_processed', true);
    $order->addStatusHistoryComment(
     trim(__('Mobipaid payment successful (payment ID: %1).', $result['payment_id']) . ' '
      . $this->helperCore->getComment($result))
    );
-   $this->orderRepository->save($order);
+   $this->transactionFactory->create()
+    ->addObject($invoice)
+    ->addObject($order)
+    ->save();
   } catch (\Exception $e) {
    $this->logger->error('Mobipaid could not invoice order #' . $order->getIncrementId() . ': ' . $e->getMessage());
    return self::RESULT_ERROR;
@@ -356,26 +359,21 @@ class PaymentProcessor
  }
 
  /**
-  * Create and save the invoice of a paid order.
+  * Prepare the invoice of a paid order; the caller saves it.
   *
   * The invoice is captured online, which records the Mobipaid
   * transaction through the payment method's capture().
   *
   * @param Order $order Order.
-  * @return Invoice Saved invoice.
+  * @return Invoice Registered invoice, not saved yet.
   */
- private function createInvoice(Order $order): Invoice
+ private function registerInvoice(Order $order): Invoice
  {
   $invoice = $this->invoiceService->prepareInvoice($order);
   $invoice->setRequestedCaptureCase(Invoice::CAPTURE_ONLINE);
   $invoice->register();
   $order->setCustomerNoteNotify(false);
   $order->setIsInProcess(true);
-
-  $this->transactionFactory->create()
-   ->addObject($invoice)
-   ->addObject($order)
-   ->save();
 
   return $invoice;
  }

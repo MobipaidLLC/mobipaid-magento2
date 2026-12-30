@@ -50,7 +50,7 @@ final class PaymentProcessorTest extends TestCase
   $this->assertSame('TRX-1', $payment->getAdditionalInformation('mobipaid_transaction_id'));
   $this->assertSame('100.00', $payment->getAdditionalInformation('mobipaid_amount'));
   $this->assertSame(['Mobipaid payment successful (payment ID: PAY-1). Message : Approved.'], $order->comments);
-  $this->assertSame([$order], $repository->saved);
+  $this->assertSame([], $repository->saved, 'The order is saved once, together with its invoice.');
   $this->assertTrue($order->getIsInProcess());
   $this->assertFalse($order->getCustomerNoteNotify());
 
@@ -88,13 +88,28 @@ final class PaymentProcessorTest extends TestCase
 
  public function test_save_errors_return_500_so_mobipaid_retries(): void
  {
-  $repository = new FakeOrderRepository();
-  $repository->saveError = new \Exception('Deadlock');
-  $order = $this->order();
+  $transactions = new TransactionFactory();
+  $transactions->saveError = new \Exception('Deadlock');
+  $orderSender = $this->createMock(OrderSender::class);
+  $orderSender->expects($this->never())->method('send');
+  $processor = new PaymentProcessor(new FakeOrderRepository(), new InvoiceService(), $transactions, new InvoiceSender(), $orderSender, $this->core(), $this->logger(), $this->notifier);
 
-  $this->assertSame(500, $this->processor($repository)->apply($order, $this->paymentResult()));
-  $this->assertSame([], $repository->saved);
+  $this->assertSame(500, $processor->apply($this->order(), $this->paymentResult()));
   $this->assertStringContainsString('could not invoice order #000000001: Deadlock', $this->logLines());
+ }
+
+ public function test_invoice_status_and_comment_are_saved_in_one_transaction(): void
+ {
+  $order = $this->order();
+  $transactions = new TransactionFactory();
+  $atSave = [];
+  $transactions->onSave = static function () use ($order, &$atSave): void {
+   $atSave = [$order->getPayment()->getAdditionalInformation('mobipaid_status'), $order->comments];
+  };
+  $processor = new PaymentProcessor(new FakeOrderRepository(), new InvoiceService(), $transactions, new InvoiceSender(), new OrderSender(), $this->core(), $this->logger(), $this->notifier);
+
+  $this->assertSame(200, $processor->apply($order, $this->paymentResult()));
+  $this->assertSame(['payment_accepted', ['Mobipaid payment successful (payment ID: PAY-1).']], $atSave);
  }
 
  #[DataProvider('mismatches')]

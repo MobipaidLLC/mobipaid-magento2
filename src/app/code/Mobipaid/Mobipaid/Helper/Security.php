@@ -40,6 +40,7 @@ class Security
   'expmonth',
   'expyear',
   'trackdata',
+  'fax',
   'securepayment',
  ];
 
@@ -57,6 +58,9 @@ class Security
   'cvc',
   'email',
   'phone',
+  'address',
+  'firstname',
+  'lastname',
  ];
 
  /**
@@ -244,6 +248,27 @@ class Security
   $text = (string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text);
 
   return mb_substr(trim($text), 0, 255);
+ }
+
+ /**
+  * Read the error message from a Mobipaid API response as plain text.
+  *
+  * The API uses "message" or "error_message"; tags and control
+  * characters are removed before the text is shown or logged.
+  *
+  * @param mixed $body Decoded response body, or false for a failed request.
+  * @return string Plain text message, empty when there is none.
+  */
+ public static function apiMessage(mixed $body): string
+ {
+  foreach (['message', 'error_message'] as $field) {
+   $message = is_array($body) ? self::plainText($body[$field] ?? '') : '';
+   if ('' !== $message) {
+    return $message;
+   }
+  }
+
+  return '';
  }
 
  /**

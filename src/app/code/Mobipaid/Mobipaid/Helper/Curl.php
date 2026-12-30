@@ -107,11 +107,9 @@ class Curl extends AbstractHelper
  ): array|string|false {
   $response = $this->exchange($url, $request, $accessKey, $method);
 
-  if (null === $response || $response['status'] >= 500) {
-   return false;
-  }
-
-  return $this->readResponse($response['status'], $response['body'], $isJsonDecoded);
+  return null === $response
+   ? false
+   : $this->readResponse($response['status'], $response['body'], $isJsonDecoded);
  }
 
  /**
