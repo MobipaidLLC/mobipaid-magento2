@@ -22,56 +22,56 @@ use Magento\Framework\Data\Form\Element\AbstractElement;
  */
 class Config extends Field
 {
- /**
-  * Template rendered by this block.
-  */
- public const JS_TEMPLATE = 'Mobipaid_Mobipaid::system/config/config.phtml';
+    /**
+     * Template rendered by this block.
+     */
+    public const JS_TEMPLATE = 'Mobipaid_Mobipaid::system/config/config.phtml';
 
- /**
-  * Use the logo template when no other template is set.
-  *
-  * Called by Magento when the block is added
-  * to the layout.
-  *
-  * @return $this
-  */
- protected function _prepareLayout()
- {
-  parent::_prepareLayout();
-  if (!$this->getTemplate()) {
-   $this->setTemplate(static::JS_TEMPLATE);
-  }
+    /**
+     * Use the logo template when no other template is set.
+     *
+     * Called by Magento when the block is added
+     * to the layout.
+     *
+     * @return $this
+     */
+    protected function _prepareLayout()
+    {
+        parent::_prepareLayout();
+        if (!$this->getTemplate()) {
+            $this->setTemplate(static::JS_TEMPLATE);
+        }
 
-  return $this;
- }
+        return $this;
+    }
 
- /**
-  * Render the block without the scope labels.
-  *
-  * The logos are not a setting, so the "use default"
-  * and scope controls are removed.
-  *
-  * @param AbstractElement $element Config element.
-  * @return string HTML.
-  */
- public function render(AbstractElement $element)
- {
-  $element->unsScope()->unsCanUseWebsiteValue()->unsCanUseDefaultValue();
+    /**
+     * Render the block without the scope labels.
+     *
+     * The logos are not a setting, so the "use default"
+     * and scope controls are removed.
+     *
+     * @param AbstractElement $element Config element.
+     * @return string HTML.
+     */
+    public function render(AbstractElement $element)
+    {
+        $element->unsScope()->unsCanUseWebsiteValue()->unsCanUseDefaultValue();
 
-  return parent::render($element);
- }
+        return parent::render($element);
+    }
 
- /**
-  * Render the template in place of a form field.
-  *
-  * The element itself has no input,
-  * only the logo script.
-  *
-  * @param AbstractElement $element Config element.
-  * @return string HTML.
-  */
- protected function _getElementHtml(AbstractElement $element)
- {
-  return $this->_toHtml();
- }
+    /**
+     * Render the template in place of a form field.
+     *
+     * The element itself has no input,
+     * only the logo script.
+     *
+     * @param AbstractElement $element Config element.
+     * @return string HTML.
+     */
+    protected function _getElementHtml(AbstractElement $element)
+    {
+        return $this->_toHtml();
+    }
 }

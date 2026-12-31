@@ -21,17 +21,17 @@ use Magento\Framework\Logger\Handler\Base;
  */
 class Handler extends Base
 {
- /**
-  * Lowest level written to the file (200 = info).
-  *
-  * @var int
-  */
- protected $loggerType = 200;
+    /**
+     * Lowest level written to the file (200 = info).
+     *
+     * @var int
+     */
+    protected $loggerType = 200;
 
- /**
-  * Log file path relative to the Magento root.
-  *
-  * @var string
-  */
- protected $fileName = '/var/log/mobipaid_log.log';
+    /**
+     * Log file path relative to the Magento root.
+     *
+     * @var string
+     */
+    protected $fileName = '/var/log/mobipaid_log.log';
 }

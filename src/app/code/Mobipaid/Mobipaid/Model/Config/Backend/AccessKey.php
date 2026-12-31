@@ -31,71 +31,84 @@ use Mobipaid\Mobipaid\Model\PosLinkValidator;
  */
 class AccessKey extends Encrypted
 {
- /**
-  * Checks the key with Mobipaid and fixes the POS link currencies.
-  *
-  * @var PosLinkValidator
-  */
- private PosLinkValidator $posLinkValidator;
+    /**
+     * Checks the key with Mobipaid and fixes the POS link currencies.
+     *
+     * @var PosLinkValidator
+     */
+    private PosLinkValidator $posLinkValidator;
 
- /**
-  * Create the backend model.
-  *
-  * Takes Magento's Encrypted dependencies plus the POS link validator,
-  * all injected by the object manager.
-  *
-  * @param Context $context Model context.
-  * @param Registry $registry Registry.
-  * @param ScopeConfigInterface $config Scope config.
-  * @param TypeListInterface $cacheTypeList Cache type list.
-  * @param EncryptorInterface $encryptor Encryptor.
-  * @param PosLinkValidator $posLinkValidator Mobipaid POS link validator.
-  * @param AbstractResource|null $resource Resource model.
-  * @param AbstractDb|null $resourceCollection Resource collection.
-  * @param array $data Model data.
-  * @return void
-  */
- public function __construct(
-  Context $context,
-  Registry $registry,
-  ScopeConfigInterface $config,
-  TypeListInterface $cacheTypeList,
-  EncryptorInterface $encryptor,
-  PosLinkValidator $posLinkValidator,
-  ?AbstractResource $resource = null,
-  ?AbstractDb $resourceCollection = null,
-  array $data = []
- ) {
-  $this->posLinkValidator = $posLinkValidator;
-  parent::__construct($context, $registry, $config, $cacheTypeList, $encryptor, $resource, $resourceCollection, $data);
- }
+    /**
+     * Create the backend model.
+     *
+     * Takes Magento's Encrypted dependencies plus the POS link validator,
+     * all injected by the object manager.
+     *
+     * @param Context $context Model context.
+     * @param Registry $registry Registry.
+     * @param ScopeConfigInterface $config Scope config.
+     * @param TypeListInterface $cacheTypeList Cache type list.
+     * @param EncryptorInterface $encryptor Encryptor.
+     * @param PosLinkValidator $posLinkValidator Mobipaid POS link validator.
+     * @param AbstractResource|null $resource Resource model.
+     * @param AbstractDb|null $resourceCollection Resource collection.
+     * @param array $data Model data.
+     * @return void
+     */
+    public function __construct(
+        Context $context,
+        Registry $registry,
+        ScopeConfigInterface $config,
+        TypeListInterface $cacheTypeList,
+        EncryptorInterface $encryptor,
+        PosLinkValidator $posLinkValidator,
+        ?AbstractResource $resource = null,
+        ?AbstractDb $resourceCollection = null,
+        array $data = []
+    ) {
+        $this->posLinkValidator = $posLinkValidator;
+        parent::__construct(
+            $context,
+            $registry,
+            $config,
+            $cacheTypeList,
+            $encryptor,
+            $resource,
+            $resourceCollection,
+            $data
+        );
+    }
 
- /**
-  * Check the access key format and check it with Mobipaid, then encrypt it.
-  *
-  * Whitespace pasted around the key is removed first; an empty key
-  * is saved without calling Mobipaid.
-  *
-  * @return $this
-  * @throws ValidatorException When the key is malformed or Mobipaid refuses it.
-  */
- public function beforeSave()
- {
-  $value = trim((string)$this->getValue());
-  $this->setValue($value);
-  $isMasked = 1 === preg_match('/^\*+$/D', $value);
+    /**
+     * Check the access key format and check it with Mobipaid, then encrypt it.
+     *
+     * Whitespace pasted around the key is removed first; an empty key
+     * is saved without calling Mobipaid.
+     *
+     * @return $this
+     * @throws ValidatorException When the key is malformed or Mobipaid refuses it.
+     */
+    public function beforeSave()
+    {
+        $value = trim((string)$this->getValue());
+        $this->setValue($value);
+        $isMasked = 1 === preg_match('/^\*+$/D', $value);
 
-  if ('' !== $value && !$isMasked && !Security::isValidAccessKey($value)) {
-   throw new ValidatorException(
-    __('The Mobipaid access key is not valid. Copy it again from the Mobipaid developer portal.')
-   );
-  }
+        if ('' !== $value && !$isMasked && !Security::isValidAccessKey($value)) {
+            throw new ValidatorException(
+                __('The Mobipaid access key is not valid. Copy it again from the Mobipaid developer portal.')
+            );
+        }
 
-  $accessKey = $isMasked ? (string)$this->_encryptor->decrypt($this->getOldValue()) : $value;
-  if ('' !== $accessKey) {
-   $this->posLinkValidator->validate($accessKey, (string)($this->getScope() ?: 'default'), (int)$this->getScopeId());
-  }
+        $accessKey = $isMasked ? (string)$this->_encryptor->decrypt($this->getOldValue()) : $value;
+        if ('' !== $accessKey) {
+            $this->posLinkValidator->validate(
+                $accessKey,
+                (string)($this->getScope() ?: 'default'),
+                (int)$this->getScopeId()
+            );
+        }
 
-  return parent::beforeSave();
- }
+        return parent::beforeSave();
+    }
 }

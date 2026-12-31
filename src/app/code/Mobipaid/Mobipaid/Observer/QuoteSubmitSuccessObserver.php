@@ -23,48 +23,48 @@ use Magento\Framework\Event\ObserverInterface;
  */
 class QuoteSubmitSuccessObserver implements ObserverInterface
 {
- /**
-  * Admin authentication.
-  *
-  * @var Auth
-  */
- private Auth $auth;
+    /**
+     * Admin authentication.
+     *
+     * @var Auth
+     */
+    private Auth $auth;
 
- /**
-  * Create the observer.
-  *
-  * The admin session tells storefront orders apart
-  * from orders created in the admin.
-  *
-  * @param Auth $auth Admin authentication.
-  * @return void
-  */
- public function __construct(Auth $auth)
- {
-  $this->auth = $auth;
- }
+    /**
+     * Create the observer.
+     *
+     * The admin session tells storefront orders apart
+     * from orders created in the admin.
+     *
+     * @param Auth $auth Admin authentication.
+     * @return void
+     */
+    public function __construct(Auth $auth)
+    {
+        $this->auth = $auth;
+    }
 
- /**
-  * Reactivate the quote of a storefront Mobipaid order.
-  *
-  * Orders created by an admin user and orders paid with
-  * other methods are not touched.
-  *
-  * @param Observer $observer Event observer.
-  * @return void
-  */
- public function execute(Observer $observer)
- {
-  if ($this->auth->getUser()) {
-   return;
-  }
+    /**
+     * Reactivate the quote of a storefront Mobipaid order.
+     *
+     * Orders created by an admin user and orders paid with
+     * other methods are not touched.
+     *
+     * @param Observer $observer Event observer.
+     * @return void
+     */
+    public function execute(Observer $observer)
+    {
+        if ($this->auth->getUser()) {
+            return;
+        }
 
-  $quote = $observer->getEvent()->getQuote();
-  $payment = $quote ? $quote->getPayment() : null;
+        $quote = $observer->getEvent()->getQuote();
+        $payment = $quote ? $quote->getPayment() : null;
 
-  if ($payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
-   $quote->setIsActive(true);
-   $quote->setReservedOrderId(null);
-  }
- }
+        if ($payment && str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
+            $quote->setIsActive(true);
+            $quote->setReservedOrderId(null);
+        }
+    }
 }

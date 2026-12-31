@@ -10,8 +10,8 @@
 ?>
 
 <?php foreach ($block->getDisplayedInfo() as $key => $value): ?>
- <div class="additional-information-item">
-  <?= $escaper->escapeHtml(__($block::DISPLAYED_FIELDS[$key])) ?> :
-  <?= $escaper->escapeHtml('mobipaid_status' === $key ? __($value) : $value) ?>
- </div>
+    <div class="additional-information-item">
+        <?= $escaper->escapeHtml(__($block::DISPLAYED_FIELDS[$key])) ?> :
+        <?= $escaper->escapeHtml('mobipaid_status' === $key ? __($value) : $value) ?>
+    </div>
 <?php endforeach; ?>

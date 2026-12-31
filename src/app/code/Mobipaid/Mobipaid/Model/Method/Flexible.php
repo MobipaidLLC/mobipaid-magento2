@@ -19,24 +19,24 @@ namespace Mobipaid\Mobipaid\Model\Method;
  */
 class Flexible extends AbstractMethod
 {
- /**
-  * Payment method code.
-  *
-  * @var string
-  */
- protected $_code = 'mobipaid_flexible';
+    /**
+     * Payment method code.
+     *
+     * @var string
+     */
+    protected $_code = 'mobipaid_flexible';
 
- /**
-  * Brand name of the method.
-  *
-  * @var string
-  */
- public $brand = 'FLEXIBLE';
+    /**
+     * Brand name of the method.
+     *
+     * @var string
+     */
+    public $brand = 'FLEXIBLE';
 
- /**
-  * Logo file name in view/frontend/web/images.
-  *
-  * @var string
-  */
- public $logo = 'flexible.png';
+    /**
+     * Logo file name in view/frontend/web/images.
+     *
+     * @var string
+     */
+    public $logo = 'flexible.png';
 }

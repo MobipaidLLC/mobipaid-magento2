@@ -27,111 +27,111 @@ use Mobipaid\Mobipaid\Model\Method\Flexible as MobipaidAbstract;
  */
 class PaymentConfigProvider implements ConfigProviderInterface
 {
- /**
-  * Payment method codes handled by this provider.
-  */
- private const METHOD_CODES = ['mobipaid_flexible'];
+    /**
+     * Payment method codes handled by this provider.
+     */
+    private const METHOD_CODES = ['mobipaid_flexible'];
 
- /**
-  * Resolves payment method instances.
-  *
-  * @var PaymentHelper
-  */
- private PaymentHelper $paymentHelper;
+    /**
+     * Resolves payment method instances.
+     *
+     * @var PaymentHelper
+     */
+    private PaymentHelper $paymentHelper;
 
- /**
-  * Static asset repository.
-  *
-  * @var Repository
-  */
- private Repository $assetRepo;
+    /**
+     * Static asset repository.
+     *
+     * @var Repository
+     */
+    private Repository $assetRepo;
 
- /**
-  * Current request.
-  *
-  * @var RequestInterface
-  */
- private RequestInterface $request;
+    /**
+     * Current request.
+     *
+     * @var RequestInterface
+     */
+    private RequestInterface $request;
 
- /**
-  * Mobipaid payment method, used for the description.
-  *
-  * @var MobipaidAbstract
-  */
- private MobipaidAbstract $mobipaidAbstract;
+    /**
+     * Mobipaid payment method, used for the description.
+     *
+     * @var MobipaidAbstract
+     */
+    private MobipaidAbstract $mobipaidAbstract;
 
- /**
-  * Create the provider.
-  *
-  * Registered for the checkout in etc/frontend/di.xml
-  * and etc/adminhtml/di.xml.
-  *
-  * @param PaymentHelper $paymentHelper Payment helper.
-  * @param Repository $assetRepo Static asset repository.
-  * @param RequestInterface $request Current request.
-  * @param MobipaidAbstract $mobipaidAbstract Mobipaid payment method.
-  * @return void
-  */
- public function __construct(
-  PaymentHelper $paymentHelper,
-  Repository $assetRepo,
-  RequestInterface $request,
-  MobipaidAbstract $mobipaidAbstract
- ) {
-  $this->paymentHelper = $paymentHelper;
-  $this->assetRepo = $assetRepo;
-  $this->request = $request;
-  $this->mobipaidAbstract = $mobipaidAbstract;
- }
+    /**
+     * Create the provider.
+     *
+     * Registered for the checkout in etc/frontend/di.xml
+     * and etc/adminhtml/di.xml.
+     *
+     * @param PaymentHelper $paymentHelper Payment helper.
+     * @param Repository $assetRepo Static asset repository.
+     * @param RequestInterface $request Current request.
+     * @param MobipaidAbstract $mobipaidAbstract Mobipaid payment method.
+     * @return void
+     */
+    public function __construct(
+        PaymentHelper $paymentHelper,
+        Repository $assetRepo,
+        RequestInterface $request,
+        MobipaidAbstract $mobipaidAbstract
+    ) {
+        $this->paymentHelper = $paymentHelper;
+        $this->assetRepo = $assetRepo;
+        $this->request = $request;
+        $this->mobipaidAbstract = $mobipaidAbstract;
+    }
 
- /**
-  * Get the checkout config for the Mobipaid methods.
-  *
-  * Methods that are unknown or unavailable are skipped,
-  * so the checkout never breaks on a bad configuration.
-  *
-  * @return array Checkout config.
-  */
- public function getConfig()
- {
-  $config = [];
+    /**
+     * Get the checkout config for the Mobipaid methods.
+     *
+     * Methods that are unknown or unavailable are skipped,
+     * so the checkout never breaks on a bad configuration.
+     *
+     * @return array Checkout config.
+     */
+    public function getConfig()
+    {
+        $config = [];
 
-  foreach (self::METHOD_CODES as $code) {
-   try {
-    $methodInstance = $this->paymentHelper->getMethodInstance($code);
-   } catch (LocalizedException $e) {
-    continue;
-   }
+        foreach (self::METHOD_CODES as $code) {
+            try {
+                $methodInstance = $this->paymentHelper->getMethodInstance($code);
+            } catch (LocalizedException $e) {
+                continue;
+            }
 
-   if (!$methodInstance->isAvailable()) {
-    continue;
-   }
+            if (!$methodInstance->isAvailable()) {
+                continue;
+            }
 
-   $config['payment']['mobipaid']['logos'][$code] = [
-    'url' => $this->createAsset('Mobipaid_Mobipaid::images/' . $methodInstance->getLogo())->getUrl(),
-    'height' => '50px',
-    'display' => 'block',
-    'description' => $this->mobipaidAbstract->getPaymentMethodDescription(),
-   ];
-  }
+            $config['payment']['mobipaid']['logos'][$code] = [
+                'url' => $this->createAsset('Mobipaid_Mobipaid::images/' . $methodInstance->getLogo())->getUrl(),
+                'height' => '50px',
+                'display' => 'block',
+                'description' => $this->mobipaidAbstract->getPaymentMethodDescription(),
+            ];
+        }
 
-  return $config;
- }
+        return $config;
+    }
 
- /**
-  * Create a static asset URL.
-  *
-  * The asset is served over https when the
-  * current request is secure.
-  *
-  * @param string $fileId Asset ID, for example Mobipaid_Mobipaid::images/flexible.png.
-  * @param array $params Extra asset parameters.
-  * @return File Asset.
-  */
- public function createAsset($fileId, array $params = [])
- {
-  $params = array_merge(['_secure' => $this->request->isSecure()], $params);
+    /**
+     * Create a static asset URL.
+     *
+     * The asset is served over https when the
+     * current request is secure.
+     *
+     * @param string $fileId Asset ID, for example Mobipaid_Mobipaid::images/flexible.png.
+     * @param array $params Extra asset parameters.
+     * @return File Asset.
+     */
+    public function createAsset($fileId, array $params = [])
+    {
+        $params = array_merge(['_secure' => $this->request->isSecure()], $params);
 
-  return $this->assetRepo->createAsset($fileId, $params);
- }
+        return $this->assetRepo->createAsset($fileId, $params);
+    }
 }

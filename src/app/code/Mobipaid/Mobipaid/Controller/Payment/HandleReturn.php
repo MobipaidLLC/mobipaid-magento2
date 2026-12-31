@@ -23,40 +23,41 @@ use Mobipaid\Mobipaid\Model\PaymentProcessor;
  */
 class HandleReturn extends Index
 {
- /**
-  * Show the success page, or the cart for a cancelled payment.
-  *
-  * Only the customer's own order is shown, and it is never saved here: that
-  * could overwrite a webhook handled at the same moment.
-  *
-  * @return Redirect Redirect result.
-  */
- public function execute()
- {
-  $order = $this->getRequestedSessionOrder();
-  if (null === $order) {
-   $this->logger->warning('Mobipaid return link refused: order does not match the session');
-   return $this->redirectError(self::ERROR_PROCESSING);
-  }
+    /**
+     * Show the success page, or the cart for a cancelled payment.
+     *
+     * Only the customer's own order is shown, and it is never saved here: that
+     * could overwrite a webhook handled at the same moment.
+     *
+     * @return Redirect Redirect result.
+     */
+    public function execute()
+    {
+        $order = $this->getRequestedSessionOrder();
+        if (null === $order) {
+            $this->logger->warning('Mobipaid return link refused: order does not match the session');
+            return $this->redirectError(self::ERROR_PROCESSING);
+        }
 
-  $payment = $order->getPayment();
-  $status = $payment->getAdditionalInformation('mobipaid_status');
+        $payment = $order->getPayment();
+        $status = $payment->getAdditionalInformation('mobipaid_status');
 
-  if (PaymentProcessor::STATUS_CANCELED === $status || $order->isCanceled()) {
-   $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': payment failed');
-   return $this->redirectError('order already canceled');
-  }
+        if (PaymentProcessor::STATUS_CANCELED === $status || $order->isCanceled()) {
+            $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': payment failed');
+            return $this->redirectError('order already canceled');
+        }
 
-  if (AbstractMethod::PAYMENT_ACCEPTED !== $status) {
-   $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': waiting for the webhook');
-   $this->messageManager->addWarningMessage(
-    __('Your order on') . ' ' . $payment->getMethodInstance()->getShopName() . ' ' . __('is in the process.')
-     . ' ' . __('Please back again after a minutes and check your order history')
-   );
-  }
+        if (AbstractMethod::PAYMENT_ACCEPTED !== $status) {
+            $this->logger->info('Mobipaid return for order #' . $order->getIncrementId() . ': waiting for the webhook');
+            $this->messageManager->addWarningMessage(
+                __('Your order on') . ' ' . $payment->getMethodInstance()->getShopName()
+                    . ' ' . __('is in the process.')
+                    . ' ' . __('Please back again after a minutes and check your order history')
+            );
+        }
 
-  $this->deactivateQuote($order);
+        $this->deactivateQuote($order);
 
-  return $this->redirectToPath('checkout/onepage/success');
- }
+        return $this->redirectToPath('checkout/onepage/success');
+    }
 }

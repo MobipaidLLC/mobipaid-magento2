@@ -22,50 +22,50 @@ use Mobipaid\Mobipaid\Helper\Security;
  */
 class OfflineRefundNotice extends AbstractOrder
 {
- /**
-  * Tell whether the notice is shown.
-  *
-  * Shown for orders paid through Mobipaid when this credit
-  * memo has no online refund button.
-  *
-  * @return bool True when only an offline refund is possible here.
-  */
- public function canShow(): bool
- {
-  $creditmemo = $this->_coreRegistry->registry('current_creditmemo');
-  $payment = $creditmemo ? $creditmemo->getOrder()->getPayment() : null;
+    /**
+     * Tell whether the notice is shown.
+     *
+     * Shown for orders paid through Mobipaid when this credit
+     * memo has no online refund button.
+     *
+     * @return bool True when only an offline refund is possible here.
+     */
+    public function canShow(): bool
+    {
+        $creditmemo = $this->_coreRegistry->registry('current_creditmemo');
+        $payment = $creditmemo ? $creditmemo->getOrder()->getPayment() : null;
 
-  if (!$payment || !str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
-   return false;
-  }
+        if (!$payment || !str_starts_with((string)$payment->getMethod(), 'mobipaid_')) {
+            return false;
+        }
 
-  $invoice = $creditmemo->getInvoice();
+        $invoice = $creditmemo->getInvoice();
 
-  return Security::isValidPaymentId($payment->getAdditionalInformation('mobipaid_payment_id'))
-   && !($invoice && $invoice->getTransactionId());
- }
+        return Security::isValidPaymentId($payment->getAdditionalInformation('mobipaid_payment_id'))
+            && !($invoice && $invoice->getTransactionId());
+    }
 
- /**
-  * Get the credit memo page that can refund through Mobipaid.
-  *
-  * Uses the first invoice that was captured online and
-  * still has an amount to refund.
-  *
-  * @return string Page URL, or an empty string when there is no such invoice.
-  */
- public function getOnlineRefundUrl(): string
- {
-  $order = $this->_coreRegistry->registry('current_creditmemo')->getOrder();
+    /**
+     * Get the credit memo page that can refund through Mobipaid.
+     *
+     * Uses the first invoice that was captured online and
+     * still has an amount to refund.
+     *
+     * @return string Page URL, or an empty string when there is no such invoice.
+     */
+    public function getOnlineRefundUrl(): string
+    {
+        $order = $this->_coreRegistry->registry('current_creditmemo')->getOrder();
 
-  foreach ($order->getInvoiceCollection() as $invoice) {
-   if ($invoice->getTransactionId() && $invoice->canRefund()) {
-    return (string)$this->getUrl(
-     'sales/order_creditmemo/start',
-     ['order_id' => $order->getId(), 'invoice_id' => $invoice->getId()]
-    );
-   }
-  }
+        foreach ($order->getInvoiceCollection() as $invoice) {
+            if ($invoice->getTransactionId() && $invoice->canRefund()) {
+                return (string)$this->getUrl(
+                    'sales/order_creditmemo/start',
+                    ['order_id' => $order->getId(), 'invoice_id' => $invoice->getId()]
+                );
+            }
+        }
 
-  return '';
- }
+        return '';
+    }
 }

@@ -23,31 +23,31 @@ use Magento\Framework\App\RequestInterface;
  */
 class HandleStatusCsrf extends HandleStatus implements CsrfAwareActionInterface
 {
- /**
-  * Build the exception for a failed CSRF check.
-  *
-  * Never used, because validateForCsrf() always lets the request
-  * through to the token check.
-  *
-  * @param RequestInterface $request Current request.
-  * @return InvalidRequestException|null Always null.
-  */
- public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException
- {
-  return null;
- }
+    /**
+     * Build the exception for a failed CSRF check.
+     *
+     * Never used, because validateForCsrf() always lets the request
+     * through to the token check.
+     *
+     * @param RequestInterface $request Current request.
+     * @return InvalidRequestException|null Always null.
+     */
+    public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException
+    {
+        return null;
+    }
 
- /**
-  * Skip the form key check for the webhook.
-  *
-  * Safe because every request must carry the per-order HMAC token,
-  * which a third-party site cannot know.
-  *
-  * @param RequestInterface $request Current request.
-  * @return bool|null Always true.
-  */
- public function validateForCsrf(RequestInterface $request): ?bool
- {
-  return true;
- }
+    /**
+     * Skip the form key check for the webhook.
+     *
+     * Safe because every request must carry the per-order HMAC token,
+     * which a third-party site cannot know.
+     *
+     * @param RequestInterface $request Current request.
+     * @return bool|null Always true.
+     */
+    public function validateForCsrf(RequestInterface $request): ?bool
+    {
+        return true;
+    }
 }

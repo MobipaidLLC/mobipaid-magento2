@@ -161,6 +161,11 @@ final class CurlTest extends TestCase
   $curl = $this->client(static fn() => [200, '{}']);
 
   $this->assertTrue($curl->isAllowedUrl('https://LIVE.mobipaid.io/v2/refunds/1'));
+  $this->assertTrue($curl->isAllowedUrl('https://live.mobipaid.io?a=1'));
   $this->assertFalse($curl->isAllowedUrl('ftp://live.mobipaid.io/'));
+  $this->assertFalse($curl->isAllowedUrl('https://live.mobipaid.io@evil.example/'));
+  $this->assertFalse($curl->isAllowedUrl('https://evil.example\\@live.mobipaid.io/'));
+  $this->assertFalse($curl->isAllowedUrl("https://live.mobipaid.io\n/v2"));
+  $this->assertFalse($curl->isAllowedUrl('https://evil.example/https://live.mobipaid.io/'));
  }
 }

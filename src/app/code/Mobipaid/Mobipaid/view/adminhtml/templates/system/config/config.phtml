@@ -9,13 +9,16 @@
 /** @var \Magento\Framework\Escaper $escaper */
 
 $mobipaidLogoConfig = [
- 'Mobipaid_Mobipaid/js/config-logos' => [
-  'imagesUrl' => $block->getViewFileUrl('Mobipaid_Mobipaid::images'),
-  'methods' => ['flexible'],
- ],
+    'Mobipaid_Mobipaid/js/config-logos' => [
+        'imagesUrl' => $block->getViewFileUrl('Mobipaid_Mobipaid::images'),
+        'methods' => ['flexible'],
+    ],
 ];
 ?>
 
 <script type="text/x-magento-init">
- <?= /* @noEscape */ json_encode(['*' => $mobipaidLogoConfig], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
+    <?= /* @noEscape */ json_encode(
+        ['*' => $mobipaidLogoConfig],
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
+    ) ?>
 </script>
